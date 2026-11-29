@@ -39,6 +39,7 @@ const pages = [
 function SignIn({ onSignIn }) {
     const [error, setError] = useState("");
     const [pending, setPending] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
 
     async function submit(event) {
         event.preventDefault();
@@ -60,16 +61,61 @@ function SignIn({ onSignIn }) {
 
     return (
         <main className="signin-screen">
-            <section className="panel signin-card">
-                <h1>College Timetable</h1>
-                <p>Sign in to open your timetable workspace.</p>
-                <form onSubmit={submit}>
-                    <label htmlFor="signin-username">Username</label>
-                    <input id="signin-username" name="username" autoComplete="username" maxLength={100} required />
-                    <label htmlFor="signin-password">Password</label>
-                    <input id="signin-password" name="password" type="password" autoComplete="current-password" required />
-                    {error && <p className="app-error" role="alert">{error}</p>}
-                    <button className="primary-action" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+            <section className="panel signin-card" aria-labelledby="signin-title">
+                <header className="signin-heading">
+                    <span className="signin-logo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="5" width="18" height="16" rx="2" />
+                            <path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2" />
+                        </svg>
+                    </span>
+                    <h1 id="signin-title">College Timetable</h1>
+                    <p>Sign in to open your timetable workspace.</p>
+                </header>
+
+                <form className="signin-form" onSubmit={submit}>
+                    <div className="signin-field">
+                        <label htmlFor="signin-username">Username</label>
+                        <div className="signin-input-wrap">
+                            <span className="signin-field-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <circle cx="12" cy="8" r="4" />
+                                    <path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2" />
+                                </svg>
+                            </span>
+                            <input id="signin-username" name="username" autoComplete="username" maxLength={100}
+                                placeholder="Enter your username" required autoFocus />
+                        </div>
+                    </div>
+
+                    <div className="signin-field">
+                        <label htmlFor="signin-password">Password</label>
+                        <div className="signin-input-wrap">
+                            <span className="signin-field-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <rect x="4" y="10" width="16" height="11" rx="2" />
+                                    <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
+                                </svg>
+                            </span>
+                            <input id="signin-password" name="password" type={showPassword ? "text" : "password"}
+                                autoComplete="current-password" placeholder="Enter your password" required />
+                            <button type="button" className="signin-password-toggle"
+                                onClick={() => setShowPassword(value => !value)}
+                                aria-label={showPassword ? "Hide password" : "Show password"}
+                                aria-pressed={showPassword}
+                                title={showPassword ? "Hide password" : "Show password"}>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M2.5 12s3.6-6 9.5-6 9.5 6 9.5 6-3.6 6-9.5 6S2.5 12 2.5 12Z" />
+                                    <circle cx="12" cy="12" r="2.8" />
+                                    {showPassword && <path d="M3 3 21 21" />}
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    {error && <p className="app-error signin-error" role="alert">{error}</p>}
+                    <button className="primary-action signin-submit" disabled={pending} type="submit">
+                        {pending ? "Signing in…" : "Sign in"}
+                    </button>
                 </form>
             </section>
         </main>
