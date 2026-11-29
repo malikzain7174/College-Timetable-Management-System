@@ -1274,6 +1274,38 @@ function Timetable() {
     }
   };
 
+  const exportTimetableCsv = () => {
+    if (!entries.length || !selectedSession) return;
+    const columns = [
+      ["Section", "SectionCode"], ["Subject", "SubjectName"], ["Teacher", "TeacherName"],
+      ["Day", "DayOfWeek"], ["Start", "StartTime"], ["End", "EndTime"],
+      ["Room", "RoomNumber"], ["Lesson Type", "ClassType"]
+    ];
+    const safeCsv = (value) => {
+      const raw = String(value ?? "");
+      // Prevent spreadsheet software from evaluating untrusted text as formulas.
+      const text = /^[\\s]*[=+@-]/.test(raw) ? "'" + raw : raw;
+      return '"' + text.replace(/"/g, '""') + '"';
+    };
+    const lines = [
+      columns.map(([label]) => safeCsv(label)).join(","),
+      ...entries.map((entry) => columns.map(([, key]) =>
+        safeCsv(entry[key])
+      ).join(","))
+    ];
+    const blob = new Blob(["\\uFEFF" + lines.join("\\r\\n")], {
+      type: "text/csv;charset=utf-8"
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "timetable-session-" + selectedSession + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
  const getSlotForDayAndPeriod = useCallback(
 
   (day, period) => {
@@ -1880,6 +1912,16 @@ const handleDrop = async (
           </button>
 
 
+
+          <button
+            type="button"
+            className="tt-soft-btn"
+            onClick={exportTimetableCsv}
+            disabled={!selectedSession || !entries.length || sessionLoading || busy}
+            title="Download this session's timetable as an Excel-compatible CSV"
+          >
+            Export CSV
+          </button>
 
           <button type="button" className="tt-add-btn" onClick={handleAdd} disabled={!selectedSession || busy || loading || !!baseError}>
 
