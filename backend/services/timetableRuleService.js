@@ -7,6 +7,7 @@ const definition = {
     TEACHER_MAX_END_PERIOD: { type: "MaximumPeriod", scopes: ["Global", "Teacher"], key: "maximumPeriod" },
     TEACHER_BLOCK_DAY: { type: "BlockedDay", scopes: ["Teacher"], key: "dayOfWeek", max: 7 },
     TEACHER_BLOCK_PERIOD: { type: "BlockedPeriod", scopes: ["Teacher"], key: "period" },
+    TEACHER_CAMPUS_TRAVEL_MINUTES: { type: "MinimumTravel", scopes: ["Global", "Teacher"], key: "minutes", max: 240 },
     SUBJECT_MAX_PER_DAY: { type: "Maximum", scopes: ["Global", "Subject"], key: "maxPerDay" },
     SECTION_BLOCK_PERIOD: { type: "BlockedPeriod", scopes: ["Section"], key: "period" },
     BIO_MATH_PARALLEL: { type: "Feature", scopes: ["Global"] }
