@@ -108,6 +108,17 @@ test("SQL-backed timetable and authorization regressions", { skip: process.env.R
             assert.equal((await list()).length, 1);
         });
 
+        await t.test("timetable audit history tracks writes and restricts access", async () => {
+            await clear();
+            status(await call("/timetableentries", "POST", entry()), 201);
+            const audit = status(await call("/timetable-audit/" + sessionId), 200);
+            assert.ok(audit.history.some(item => item.ChangeType === "INSERT"));
+            assert.ok(audit.history.some(item => item.ChangeType === "DELETE"));
+            assert.ok(audit.history.every(item => item.AcademicSessionId === sessionId));
+            status(await call("/timetable-audit/" + sessionId, "GET", undefined, null), 401);
+            status(await call("/timetable-audit/" + sessionId + "?limit=201"), 400);
+        });
+
         await t.test("replacement rolls back on a SQL insert failure", async () => {
             const before = (await list()).map(row => row.TimetableEntryId);
             const { data: preview } = status(await generate({ ClearExisting: true, PreviewOnly: true }), 200);
