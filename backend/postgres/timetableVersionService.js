@@ -98,7 +98,7 @@ async function saveVersion(sessionId, status, label) {
                 ("AcademicSessionId","Label","Status","EntriesJson","EntryCount",
                  "CreatedByUserId","CreatedByUsername","PublishedAtUtc")
             VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,
-                CASE WHEN $3='Published' THEN now() ELSE NULL END)
+                CASE WHEN $3::varchar(12)='Published' THEN now() ELSE NULL END)
             RETURNING ${versionColumns}
         `, [sessionId, label, status, JSON.stringify(entries), entries.length, actor.userId, actor.username]);
         return version;
