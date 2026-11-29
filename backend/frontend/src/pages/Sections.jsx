@@ -1625,7 +1625,8 @@ function Sections() {
                         handleAdd
                     }
                 >
-                    + Add Section
+                    <span className="add-section-btn-icon" aria-hidden="true">+</span>
+                    <span>Add Section</span>
                 </button>
 
             </div>
@@ -1662,20 +1663,24 @@ function Sections() {
 
 
                     <div className="form-header">
-
-                        <h2>
-
-                            {editingId
+                        <div className="section-form-heading">
+                            <span className="section-form-symbol" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="m12 2 9 5-9 5-9-5 9-5Z" />
+                                    <path d="m3 12 9 5 9-5M3 17l9 5 9-5" />
+                                </svg>
+                            </span>
+                            <h2>{editingId
                                 ? "Edit Section"
                                 : "Add New Section"
-                            }
-
-                        </h2>
+                            }</h2>
+                        </div>
 
 
                         <button
                             type="button"
                             className="close-btn"
+                            aria-label="Close section form"
                             onClick={
                                 handleCancel
                             }
@@ -1756,6 +1761,7 @@ function Sections() {
 
 
                                 <select
+                                    id="section-campus"
                                     name="CampusId"
                                     value={
                                         form.CampusId
@@ -1964,6 +1970,7 @@ function Sections() {
 
 
                                 <select
+                                    id="section-session"
                                     name="AcademicSessionId"
                                     value={
                                         form.AcademicSessionId
@@ -2155,6 +2162,7 @@ function Sections() {
 
 
                                 <select
+                                    id="section-year"
                                     name="ClassYearId"
                                     value={
                                         form.ClassYearId
@@ -2203,6 +2211,7 @@ function Sections() {
 
 
                                 <select
+                                    id="section-program"
                                     name="ProgramId"
                                     value={
                                         form.ProgramId
@@ -2252,6 +2261,7 @@ function Sections() {
 
                                 <input
                                     type="text"
+                                    id="section-name"
                                     name="SectionName"
                                     value={
                                         form.SectionName
@@ -2298,6 +2308,7 @@ function Sections() {
 
                                 <input
                                     type="number"
+                                    id="section-students"
                                     name="StudentCount"
                                     value={
                                         form.StudentCount
@@ -2323,6 +2334,7 @@ function Sections() {
 
 
                                 <select
+                                    id="section-room"
                                     name="DefaultRoomId"
                                     value={
                                         form.DefaultRoomId
@@ -2409,7 +2421,8 @@ function Sections() {
                                     }}
                                 >
 
-                                    Same Teaching Group sections can share the same classroom.
+                                    <span className="section-info-dot" aria-hidden="true">i</span>
+                                        Same Teaching Group sections can share the same classroom.
 
                                 </small>
 
@@ -2465,6 +2478,7 @@ function Sections() {
                                     saving
                                 }
                             >
+                                <span className="section-submit-mark" aria-hidden="true">✓</span>
 
                                 {
                                     saving
