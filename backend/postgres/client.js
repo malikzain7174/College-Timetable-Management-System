@@ -2,6 +2,7 @@
 
 // Isolated PostgreSQL adapter. Existing SQL Server routes stay unchanged
 // until all data services and queries have been migrated.
+const { currentActor } = require("../lib/requestActor");
 let pool;
 
 function getPgPool() {
@@ -26,6 +27,13 @@ async function withPgTransaction(callback, connectionPool = getPgPool()) {
   const client = await connectionPool.connect();
   try {
     await client.query("BEGIN");
+    const actor = currentActor();
+    // SET LOCAL is scoped to this transaction, so pooled connections cannot
+    // carry administrator identity into subsequent requests.
+    await client.query(
+      "SELECT set_config('timetable.actor_user_id', $1::text, true), set_config('timetable.actor_username', $2::text, true)",
+      [actor.userId == null ? "" : String(actor.userId), actor.username || ""]
+    );
     const result = await callback(client);
     await client.query("COMMIT");
     return result;
