@@ -4,7 +4,7 @@ const { getAllRules } = require("./timetableRuleService");
 
 const groupJoin = `
     OUTER APPLY (
-        SELECT MIN(tg.TeachingGroupId) AS TeachingGroupId, COUNT(*) AS ActiveGroupCount
+        SELECT MIN(tg.TeachingGroupId) AS TeachingGroupId, COUNT(DISTINCT tg.TeachingGroupId) AS ActiveGroupCount
         FROM TeachingGroupSections tgs
         JOIN TeachingGroups tg ON tg.TeachingGroupId = tgs.TeachingGroupId
         WHERE tgs.SectionId = s.SectionId AND tg.IsActive = 1
