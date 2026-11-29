@@ -56,6 +56,11 @@ jobs:
         run: node database/postgres/verify-schema.test.js
       - name: Apply schema in temporary PostgreSQL database
         run: node database/postgres/apply-disposable.js
+      - name: Apply incremental PostgreSQL scheduling upgrades
+        env:
+          PG_ALLOW_SCHEMA_MIGRATION: 'YES'
+        run: npm run db:migrate
+        working-directory: backend
       - name: Check tables and constraints
         run: |
           test "$(psql -Atqc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' AND table_name IN ('Users','Teachers','Sections','TimetableEntries','UserSessions')")" = "5"
