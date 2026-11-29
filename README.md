@@ -70,8 +70,8 @@ A shared lecture is created, moved or deleted for its sections together. Each se
 - Common lectures represent the same physical lesson for all linked sections; Biology/Mathematics parallel classes are paired only within the same teaching group and must have different teachers.
 - Configure a `TEACHER_CAMPUS_TRAVEL_MINUTES` rule under **Timetable Rules** (Global or Teacher scope) to allow time for a teacher to travel between the Boys and Girls campuses. A value such as `30` requires at least a 30-minute gap between different-campus lessons for that teacher. No additional travel restriction applies until the rule is enabled.
 - **Timetable → Export CSV** downloads the selected session's entries as an Excel-compatible CSV, without modifying data. Spreadsheet formula-like cell values are escaped.
-- `GET /api/timetable-audit/:academicSessionId` returns up to 100 most recent insert, update and delete events (set `?limit=1..200`). Only an authenticated administrator can access it. The history is transactional and includes old/new scheduling values, but not the identity of the editor.
-- Run `npm run db:migrate` after updating. Migration 002 enforces unique teaching-group membership for legacy databases; migration 003 creates audit history. **Back up production before migrating.** Migration 002 deliberately stops if existing duplicate membership rows are found, instead of silently deleting user data. Inspect them with:
+- `GET /api/timetable-audit/:academicSessionId` returns up to 100 recent timetable insert/update/delete events (set `?limit=1..200`). Authenticated administrators see old/new values plus the editor's user ID and username for actions performed through the API. Direct SQL maintenance writes may have a null editor.
+- Run `npm run db:migrate` after updating. Migration 002 archives redundant teaching-group memberships in `dbo.TeachingGroupSectionsDuplicateArchive`, removes duplicate copies, and enforces unique membership. Migration 003 creates edit/audit history; migration 004 adds immutable Draft/Published timetable snapshots. **Back up production before migrating.** Review existing duplicates using:
 
   ```sql
   SELECT TeachingGroupId, SectionId, COUNT(*) AS Copies
@@ -80,7 +80,11 @@ A shared lecture is created, moved or deleted for its sections together. Each se
   HAVING COUNT(*) > 1;
   ```
 
-  After backing up, review and remove redundant membership rows manually, then rerun the migration. The application will not automatically erase existing timetables or memberships.
+  After the migration, inspect the archive table to review which duplicate rows were removed. No distinct group membership or timetable entry is deleted by this migration.
+
+- The **Timetable → Version Control** panel offers `Save Draft Snapshot`, `Publish Timetable`, and `Restore Version`. Publishing requires a complete, conflict-free working timetable. The published snapshot stays unchanged while administrators edit the working schedule; teachers see the published version once one exists for a session. Restoring an older version is also transactional and revalidates current teacher, room, section and weekly-period constraints.
+- Administrator version APIs: `GET /api/timetable-versions/:sessionId`, `GET /api/timetable-versions/:sessionId/published`, `GET /api/timetable-versions/:sessionId/version/:versionId`, `POST /api/timetable-versions/:sessionId/draft`, `POST /api/timetable-versions/:sessionId/publish`, and `POST /api/timetable-versions/:sessionId/restore/:versionId`.
+- `sql-regression` in GitHub Actions launches an isolated SQL Server container, runs migrations and synthetic seed, and then the complete SQL integration suite. Production SQL credentials and data are not used.
 
 ## Checks
 
