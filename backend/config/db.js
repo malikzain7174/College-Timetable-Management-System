@@ -1,6 +1,7 @@
 require("dotenv").config({ quiet: true });
 
 const { HttpError } = require("../lib/httpError");
+const { currentActor } = require("../lib/requestActor");
 
 const defaultAuth = process.platform === "win32" ? "windows" : "sql";
 const useWindowsAuth = (process.env.DB_AUTH || defaultAuth).toLowerCase() === "windows";
@@ -69,6 +70,16 @@ async function withDatabaseLock(resource, operation) {
     const executor = { request: () => new sql.Request(transaction) };
 
     try {
+        // Session context is set on the locked connection and resets to NULL when
+        // an unauthenticated maintenance command reuses a pooled connection.
+        const actor = currentActor();
+        await executor.request()
+            .input("actorId", sql.Int, actor.userId)
+            .input("actorName", sql.NVarChar(100), actor.username)
+            .query(`
+                EXEC sys.sp_set_session_context @key=N'timetable_actor_user_id', @value=@actorId;
+                EXEC sys.sp_set_session_context @key=N'timetable_actor_username', @value=@actorName;
+            `);
         const result = await executor.request()
             .input("resource", sql.NVarChar(255), resource)
             .query(`
