@@ -1,5 +1,6 @@
 const auth = require("../services/authService");
 const { HttpError } = require("../lib/httpError");
+const { runAsActor } = require("../lib/requestActor");
 
 async function requireSession(req, res, next) {
     res.set("Cache-Control", "no-store");
@@ -11,7 +12,7 @@ async function requireSession(req, res, next) {
 
     req.user = user;
     req.sessionToken = token;
-    next();
+    runAsActor(user, () => next());
 }
 
 function requireAdmin(req, res, next) {
