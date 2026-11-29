@@ -114,8 +114,12 @@ test("SQL-backed timetable and authorization regressions", { skip: process.env.R
             assert.equal(saved.VersionId, published.VersionId);
             assert.equal(saved.entries.length, 5);
             assert.equal(status(await call("/timetable-versions/" + sessionId), 200).data.length, 2);
+            const teacherToken = status(await call("/auth/login", "POST", { username: teacher, password }), 200).token;
+            assert.equal(status(await call("/auth/timetable", "GET", undefined, teacherToken), 200).length, 5);
             await clear();
             assert.equal((await list()).length, 0);
+            // The teacher still sees the published copy after admin clears working rows.
+            assert.equal(status(await call("/auth/timetable", "GET", undefined, teacherToken), 200).length, 5);
             assert.equal(status(await call("/timetable-versions/" + sessionId + "/published"), 200).data.entries.length, 5);
             const restored = status(await call("/timetable-versions/" + sessionId + "/restore/" + draft.VersionId, "POST"), 200);
             assert.equal(restored.data.restoredRows, 5);
