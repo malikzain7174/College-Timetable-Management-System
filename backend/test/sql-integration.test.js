@@ -101,6 +101,29 @@ test("SQL-backed timetable and authorization regressions", { skip: process.env.R
             assert.equal(status(await call("/conflicts/validate/" + sessionId), 200).data.isValid, true);
         });
 
+        await t.test("draft, publish, history and validated snapshot restore", async () => {
+            const draft = status(await call("/timetable-versions/" + sessionId + "/draft", "POST", {
+                Label: "QA Draft"
+            }), 201).data;
+            assert.equal(draft.Status, "Draft");
+            const published = status(await call("/timetable-versions/" + sessionId + "/publish", "POST", {
+                Label: "QA Published"
+            }), 201).data;
+            assert.equal(published.Status, "Published");
+            const saved = status(await call("/timetable-versions/" + sessionId + "/published"), 200).data;
+            assert.equal(saved.VersionId, published.VersionId);
+            assert.equal(saved.entries.length, 5);
+            assert.equal(status(await call("/timetable-versions/" + sessionId), 200).data.length, 2);
+            await clear();
+            assert.equal((await list()).length, 0);
+            assert.equal(status(await call("/timetable-versions/" + sessionId + "/published"), 200).data.entries.length, 5);
+            const restored = status(await call("/timetable-versions/" + sessionId + "/restore/" + draft.VersionId, "POST"), 200);
+            assert.equal(restored.data.restoredRows, 5);
+            assert.equal(status(await call("/conflicts/validate/" + sessionId), 200).data.isValid, true);
+            const history = status(await call("/timetable-audit/" + sessionId), 200).history;
+            assert.ok(history.some(event => event.ActorUsername === admin));
+        });
+
         await t.test("parallel manual writes cannot double-book the same teacher and room", async () => {
             await clear();
             const results = await Promise.all([one, two].map(mapping => call("/timetableentries", "POST", entry(mapping))));
