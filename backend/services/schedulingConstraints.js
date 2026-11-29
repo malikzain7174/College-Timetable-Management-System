@@ -1,4 +1,5 @@
 const { getBestRule, getMatchingRules } = require("./timetableRuleService");
+const { teacherTravelViolation } = require("./teacherTravel");
 
 const isCommon = row => String(row.ClassType).toLowerCase() === "common";
 
@@ -21,7 +22,7 @@ function groupLectures(entries) {
 
 function requiresLab(row) {
     const subject = `${row.SubjectName || ""} ${row.SubjectCode || ""}`.toLowerCase();
-    return Boolean(row.IsPractical) || subject.includes("lab") || subject.includes("computer") || ["Lab", "Practical"].includes(row.ClassType);
+    return Boolean(row.IsPractical) || /\blab(?:oratory)?\b/i.test(subject) || ["Lab", "Practical"].includes(row.ClassType);
 }
 
 function assignmentProblem(row) {
@@ -71,9 +72,7 @@ function ruleViolation({ row, teacherId, subjectId, sectionId, slot, allEntries,
     const period = today.filter(item => item.StartTime < slot.StartTime).length + 1;
     const previousToday = allEntries.filter(item => idsToday.has(item.TimeSlotId));
     const dailyRule = best("TEACHER_DAILY_MAX");
-    const maxLectures = Number(dailyRule?.maxLectures ?? (
-        rules.some(rule => rule.RuleCode === "TEACHER_DAILY_MAX") ? NaN : 5
-    ));
+    const maxLectures = Number(dailyRule?.maxLectures ?? 5);
     const teacherLectures = new Set(previousToday.filter(item => item.TeacherId === teacherId).map(lectureKey));
     if (maxLectures > 0 && teacherLectures.size >= maxLectures) {
         return { type: "Teacher Daily Load Conflict", message: `Teacher daily limit of ${maxLectures} lectures would be exceeded.` };
@@ -84,6 +83,15 @@ function ruleViolation({ row, teacherId, subjectId, sectionId, slot, allEntries,
         matches("TEACHER_BLOCK_DAY", "dayOfWeek", slot.DayOfWeek) ||
         matches("TEACHER_BLOCK_PERIOD", "period", period)) {
         return { type: "Teacher Availability Conflict", message: "The teacher is unavailable in this period." };
+    }
+    const travelMinutes = Number(best("TEACHER_CAMPUS_TRAVEL_MINUTES")?.minutes ?? 0);
+    if (travelMinutes > 0 && teacherTravelViolation({
+        teacherId, campusId: row.CampusId, slot, allEntries, timeSlots, travelMinutes
+    })) {
+        return {
+            type: "Teacher Campus Travel Conflict",
+            message: `The teacher needs at least ${travelMinutes} minutes to change campuses.`
+        };
     }
     if (matches("SECTION_BLOCK_PERIOD", "period", period)) {
         return { type: "Section Availability Conflict", message: "The section is unavailable in this period." };
