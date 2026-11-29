@@ -1723,9 +1723,7 @@ function Sections() {
                                     }}
                                 >
 
-                                    <label>
-                                        Campus *
-                                    </label>
+                                    <label htmlFor="section-campus">Campus <span className="section-required-star" aria-hidden="true">*</span></label>
 
 
                                     <button
@@ -1932,9 +1930,7 @@ function Sections() {
                                     }}
                                 >
 
-                                    <label>
-                                        Academic Session *
-                                    </label>
+                                    <label htmlFor="section-session">Academic Session <span className="section-required-star" aria-hidden="true">*</span></label>
 
 
                                     <button
@@ -2156,9 +2152,7 @@ function Sections() {
 
                             <div className="form-group">
 
-                                <label>
-                                    Class Year *
-                                </label>
+                                <label htmlFor="section-year">Class Year <span className="section-required-star" aria-hidden="true">*</span></label>
 
 
                                 <select
@@ -2205,9 +2199,7 @@ function Sections() {
 
                             <div className="form-group">
 
-                                <label>
-                                    Program *
-                                </label>
+                                <label htmlFor="section-program">Program <span className="section-required-star" aria-hidden="true">*</span></label>
 
 
                                 <select
@@ -2254,9 +2246,7 @@ function Sections() {
 
                             <div className="form-group">
 
-                                <label>
-                                    Section Name *
-                                </label>
+                                <label htmlFor="section-name">Section Name <span className="section-required-star" aria-hidden="true">*</span></label>
 
 
                                 <input
@@ -2280,12 +2270,11 @@ function Sections() {
 
                             <div className="form-group">
 
-                                <label>
-                                    Section Code
-                                </label>
+                                <label htmlFor="section-code">Section Code</label>
 
 
                                 <input
+                                    id="section-code"
                                     type="text"
                                     value={
                                         form.SectionCode
@@ -2301,9 +2290,7 @@ function Sections() {
 
                             <div className="form-group">
 
-                                <label>
-                                    Student Count *
-                                </label>
+                                <label htmlFor="section-students">Student Count <span className="section-required-star" aria-hidden="true">*</span></label>
 
 
                                 <input
@@ -2328,9 +2315,7 @@ function Sections() {
 
                             <div className="form-group">
 
-                                <label>
-                                    Assigned Classroom *
-                                </label>
+                                <label htmlFor="section-room">Assigned Classroom <span className="section-required-star" aria-hidden="true">*</span></label>
 
 
                                 <select
