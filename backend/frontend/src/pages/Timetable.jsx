@@ -41,6 +41,10 @@ import {
 
 } from "../services/timetableGeneratorService";
 
+import {
+  listTimetableVersions, saveTimetableDraft, publishTimetable, restoreTimetableVersion
+} from "../services/timetableVersionService";
+
 import "./Timetable.css";
 
 
@@ -173,6 +177,12 @@ function Timetable() {
   const [clearExisting, setClearExisting] = useState(false);
 
   const [formData, setFormData] = useState(EMPTY_FORM);
+  const [versions, setVersions] = useState([]);
+  const [selectedVersionId, setSelectedVersionId] = useState("");
+  const [versionBusy, setVersionBusy] = useState(false);
+  const [versionError, setVersionError] = useState("");
+  const [versionRevision, setVersionRevision] = useState(0);
+
 
   // Drag & Drop timetable editor state
   const [editTimetableMode, setEditTimetableMode] = useState(false);
@@ -188,8 +198,22 @@ function Timetable() {
   const entries = useMemo(() => sessionReady ? sessionResult.entries : [], [sessionReady, sessionResult]);
   const sessionError = sessionReady ? sessionResult.error : "";
   const sessionLoading = Boolean(selectedSession) && !sessionReady;
-  const busy = generating || saving || deleting || movingEntry;
+  const busy = generating || saving || deleting || movingEntry || versionBusy;
   const editingShared = entries.some(entry => entry.TimetableEntryId === editingId && entry.ClassType === "Common");
+
+  useEffect(() => {
+    let cancelled = false;
+    setVersions([]);
+    setSelectedVersionId("");
+    setVersionError("");
+    if (!selectedSession) return () => { cancelled = true; };
+    listTimetableVersions(Number(selectedSession)).then(items => {
+      if (!cancelled) setVersions(Array.isArray(items) ? items : []);
+    }).catch(error => {
+      if (!cancelled) setVersionError(error.response?.data?.message || "Version history unavailable. Run database migrations.");
+    });
+    return () => { cancelled = true; };
+  }, [selectedSession, versionRevision]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1274,6 +1298,46 @@ function Timetable() {
     }
   };
 
+  const saveVersion = async (publish) => {
+    if (!selectedSession || busy || !entries.length) return;
+    if (publish && !window.confirm(
+      `Publish the current timetable for ${sessionName}? The published copy will be read-only.`
+    )) return;
+    try {
+      setVersionBusy(true);
+      setVersionError("");
+      const session = Number(selectedSession);
+      if (publish) await publishTimetable(session, sessionName);
+      else await saveTimetableDraft(session, sessionName);
+      setNotice(publish ? "Published timetable version created." : "Draft timetable snapshot saved.");
+      setVersionRevision(value => value + 1);
+    } catch (error) {
+      setVersionError(error.response?.data?.message || "Unable to save this timetable version.");
+    } finally {
+      setVersionBusy(false);
+    }
+  };
+
+  const restoreVersion = async () => {
+    if (!selectedVersionId || !selectedSession || busy) return;
+    if (!window.confirm(
+      `Replace the working timetable for ${sessionName} with version #${selectedVersionId}? Current unsaved changes will be lost.`
+    )) return;
+    try {
+      setVersionBusy(true);
+      setVersionError("");
+      await restoreTimetableVersion(Number(selectedSession), Number(selectedVersionId));
+      setPreview(null);
+      setNotice(`Version #${selectedVersionId} restored. Published versions remain unchanged.`);
+      refreshTimetable();
+      setVersionRevision(value => value + 1);
+    } catch (error) {
+      setVersionError(error.response?.data?.message || "Cannot restore this version under current rules.");
+    } finally {
+      setVersionBusy(false);
+    }
+  };
+
   const exportTimetableCsv = () => {
     if (!entries.length || !selectedSession) return;
     const columns = [
@@ -2085,6 +2149,42 @@ const handleDrop = async (
 
 
 
+
+      <section className="tt-generator-card" aria-label="Timetable versions">
+        <div className="tt-generator-top">
+          <div>
+            <span className="tt-card-kicker">Version Control</span>
+            <h2>Draft &amp; Published Timetable</h2>
+            <p>Keep a saved copy before editing or publish a validated schedule for staff.</p>
+          </div>
+          <span className="tt-ready-pill">
+            {versions.find(item => item.Status === "Published")
+              ? `Published #${versions.find(item => item.Status === "Published").VersionId}`
+              : "Not published"}
+          </span>
+        </div>
+        <div className="tt-generator-controls">
+          <button type="button" className="tt-soft-btn" onClick={() => saveVersion(false)}
+            disabled={!selectedSession || !entries.length || busy || sessionLoading}>Save Draft Snapshot</button>
+          <button type="button" className="tt-generate-btn" onClick={() => saveVersion(true)}
+            disabled={!selectedSession || !entries.length || busy || sessionLoading}>Publish Timetable</button>
+          <label className="tt-field">
+            <span>Restore an earlier snapshot</span>
+            <select value={selectedVersionId} onChange={event => setSelectedVersionId(event.target.value)}
+              disabled={!selectedSession || busy || !versions.length}>
+              <option value="">Select version</option>
+              {versions.map(item => (
+                <option key={item.VersionId} value={item.VersionId}>
+                  {item.Status} #{item.VersionId} · {item.EntryCount} entries
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="tt-soft-btn" onClick={restoreVersion}
+            disabled={!selectedVersionId || busy || sessionLoading}>Restore Version</button>
+        </div>
+        {versionError && <p className="tt-feedback tt-feedback-error" role="alert">{versionError}</p>}
+      </section>
 
       {baseError && <div className="tt-feedback tt-feedback-error" role="alert">
         {baseError} <button type="button" onClick={() => { setLoading(true); setBaseRevision(value => value + 1); }}>Retry setup</button>
