@@ -87,6 +87,25 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.equal(preview.unscheduledCount, 0);
 
     assert.equal((await registry.conflictService.getConflictSummary(session.AcademicSessionId)).totalEntries, 1);
+    const versions = require("../postgres/timetableVersionService");
+    const history = require("../postgres/timetableAuditService");
+    const { getTeacherVisibleTimetable } = require("../postgres/teacherTimetableService");
+    const draft = await versions.saveVersion(session.AcademicSessionId, "Draft", "CI Draft");
+    assert.equal(draft.Status, "Draft");
+    const published = await versions.saveVersion(session.AcademicSessionId, "Published", "CI Published");
+    assert.equal(published.Status, "Published");
+    assert.equal((await versions.getPublishedVersion(session.AcademicSessionId)).entries.length, 1);
+    assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);
+    await registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId);
+    assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 0);
+    // Publishing is immutable even when the working draft is cleared.
+    assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);
+    const restored = await versions.restoreVersion(session.AcademicSessionId, draft.VersionId);
+    assert.equal(restored.restoredRows, 1);
+    const changes = await history.getTimetableHistory(session.AcademicSessionId);
+    assert.ok(changes.some(change => change.ChangeType === "INSERT"));
+    assert.ok(changes.some(change => change.ChangeType === "DELETE"));
+
     const password = "temporary-CI-Admin-Passphrase-2026";
     assert.match(await registry.authService.provisionAdmin("ci-admin", password, false), /created/);
     const logged = await registry.authService.signIn("ci-admin", password);
