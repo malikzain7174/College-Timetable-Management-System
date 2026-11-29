@@ -61,6 +61,7 @@ app.use("/api/teaching-group-sections", require("./routes/teachingGroupSectionRo
 app.use("/api/conflicts", require("./routes/conflictRoutes"));
 app.use("/api/timetable-generator", require("./routes/timetableGeneratorRoutes"));
 app.use("/api/timetable-audit", require("./routes/timetableAuditRoutes"));
+app.use("/api/timetable-versions", require("./routes/timetableVersionRoutes"));
 app.use("/api/timetable-rules", require("./routes/timetableRuleRoutes"));
 app.use("/api", (req, res) => res.status(404).json({ message: "Route not found." }));
 
