@@ -1,4 +1,4 @@
-const versions = require("../services/timetableVersionService");
+const versions = process.env.DB_PROVIDER === "postgres" ? require("../postgres/timetableVersionService") : require("../services/timetableVersionService");
 const { positiveId } = require("../lib/httpError");
 
 const sessionId = req => positiveId(req.params.academicSessionId, "academic session");

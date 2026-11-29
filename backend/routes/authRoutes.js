@@ -1,7 +1,7 @@
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
-const auth = require("../services/authService");
-const { getTeacherVisibleTimetable } = require("../services/teacherTimetableService");
+const auth = process.env.DB_PROVIDER === "postgres" ? require("../postgres").authService : require("../services/authService");
+const { getTeacherVisibleTimetable } = process.env.DB_PROVIDER === "postgres" ? require("../postgres/teacherTimetableService") : require("../services/teacherTimetableService");
 const { requireSession } = require("../middleware/auth");
 const { HttpError } = require("../lib/httpError");
 
