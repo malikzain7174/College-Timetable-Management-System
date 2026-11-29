@@ -64,6 +64,24 @@ Vercel cannot run the SQL Server database itself. Use a hosted SQL Server (for e
 
 A shared lecture is created, moved or deleted for its sections together. Each section can join one active teaching group. The manual and automatic workflows check the same resource and availability rules.
 
+## Timetable reliability and history
+
+- The existing timetable generator provides a **read-only preview** and saves only validated, complete schedules. Session replacement is transactional, so a failed insert restores the original timetable.
+- Common lectures represent the same physical lesson for all linked sections; Biology/Mathematics parallel classes are paired only within the same teaching group and must have different teachers.
+- Configure a `TEACHER_CAMPUS_TRAVEL_MINUTES` rule under **Timetable Rules** (Global or Teacher scope) to allow time for a teacher to travel between the Boys and Girls campuses. A value such as `30` requires at least a 30-minute gap between different-campus lessons for that teacher. No additional travel restriction applies until the rule is enabled.
+- **Timetable → Export CSV** downloads the selected session's entries as an Excel-compatible CSV, without modifying data. Spreadsheet formula-like cell values are escaped.
+- `GET /api/timetable-audit/:academicSessionId` returns up to 100 most recent insert, update and delete events (set `?limit=1..200`). Only an authenticated administrator can access it. The history is transactional and includes old/new scheduling values, but not the identity of the editor.
+- Run `npm run db:migrate` after updating. Migration 002 enforces unique teaching-group membership for legacy databases; migration 003 creates audit history. **Back up production before migrating.** Migration 002 deliberately stops if existing duplicate membership rows are found, instead of silently deleting user data. Inspect them with:
+
+  ```sql
+  SELECT TeachingGroupId, SectionId, COUNT(*) AS Copies
+  FROM dbo.TeachingGroupSections
+  GROUP BY TeachingGroupId, SectionId
+  HAVING COUNT(*) > 1;
+  ```
+
+  After backing up, review and remove redundant membership rows manually, then rerun the migration. The application will not automatically erase existing timetables or memberships.
+
 ## Checks
 
 From `backend`, run `npm test` for the unit tests. To run the SQL regression suite, configure an isolated database whose name starts with `CollegeTimetableTest`, migrate and seed it, then set `RUN_SQL_TESTS=1` and run `npm test`. The SQL tests create and remove synthetic accounts and modify the demo timetable.
