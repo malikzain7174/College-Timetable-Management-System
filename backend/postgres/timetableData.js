@@ -6,7 +6,7 @@ const { createTimetableRuleService } = require("./timetableRuleService");
 const groupJoin=`
  LEFT JOIN LATERAL (
    SELECT MIN(tg."TeachingGroupId") AS "TeachingGroupId",
-      COUNT(*)::integer AS "ActiveGroupCount"
+      COUNT(DISTINCT tg."TeachingGroupId")::integer AS "ActiveGroupCount"
    FROM "TeachingGroupSections" tgs
    JOIN "TeachingGroups" tg ON tg."TeachingGroupId"=tgs."TeachingGroupId"
    WHERE tgs."SectionId"=s."SectionId" AND tg."IsActive"=1
