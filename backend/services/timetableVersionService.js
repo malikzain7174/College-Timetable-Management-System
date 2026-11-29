@@ -20,6 +20,26 @@ const snapshotEntry = row => ({
     Notes: row.Notes
 });
 
+const snapshotForView = row => ({
+    ...snapshotEntry(row),
+    TimetableEntryId: row.TimetableEntryId,
+    SectionId: row.SectionId,
+    SectionCode: row.SectionCode,
+    SectionName: row.SectionName,
+    SubjectId: row.SubjectId,
+    SubjectName: row.SubjectName,
+    SubjectCode: row.SubjectCode,
+    TeacherName: row.TeacherName,
+    RoomNumber: row.RoomNumber,
+    RoomName: row.RoomName,
+    DayOfWeek: row.DayOfWeek,
+    StartTime: row.StartTime,
+    EndTime: row.EndTime,
+    SlotName: row.SlotName,
+    SessionName: row.SessionName,
+    IsCurrent: row.IsCurrent
+});
+
 function parseLabel(body = {}) {
     if (body.Label != null && (typeof body.Label !== "string" || body.Label.trim().length > 120)) {
         throw new HttpError(400, "Version label must be at most 120 characters.");
@@ -70,7 +90,7 @@ async function saveVersion(sessionId, status, label) {
         }
 
         const actor = currentActor();
-        const json = JSON.stringify(data.entries.map(snapshotEntry));
+        const json = JSON.stringify(data.entries.map(snapshotForView));
         if (status === "Published") {
             await db.request().input("id", sql.Int, sessionId)
                 .query(`UPDATE dbo.TimetableVersions SET Status = N'Archived'
