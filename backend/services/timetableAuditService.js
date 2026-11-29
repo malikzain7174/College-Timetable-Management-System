@@ -8,7 +8,7 @@ async function getTimetableHistory(sessionId, limit = 100) {
         .query(`
             SELECT TOP (@limit)
                 AuditId, TimetableEntryId, AcademicSessionId,
-                ChangeType, OldValue, NewValue, ChangedAtUtc
+                ChangeType, OldValue, NewValue, ChangedAtUtc, ActorUserId, ActorUsername
             FROM dbo.TimetableAuditLogs
             WHERE AcademicSessionId = @sessionId
             ORDER BY AuditId DESC;
