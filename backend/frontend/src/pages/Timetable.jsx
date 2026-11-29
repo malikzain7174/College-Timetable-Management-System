@@ -1284,7 +1284,7 @@ function Timetable() {
     const safeCsv = (value) => {
       const raw = String(value ?? "");
       // Prevent spreadsheet software from evaluating untrusted text as formulas.
-      const text = /^[\\s]*[=+@-]/.test(raw) ? "'" + raw : raw;
+      const text = /^\s*[=+@-]/.test(raw) ? "'" + raw : raw;
       return '"' + text.replace(/"/g, '""') + '"';
     };
     const lines = [
@@ -1293,7 +1293,7 @@ function Timetable() {
         safeCsv(entry[key])
       ).join(","))
     ];
-    const blob = new Blob(["\\uFEFF" + lines.join("\\r\\n")], {
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
       type: "text/csv;charset=utf-8"
     });
     const url = URL.createObjectURL(blob);
