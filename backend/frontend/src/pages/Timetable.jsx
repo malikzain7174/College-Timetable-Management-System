@@ -203,9 +203,6 @@ function Timetable() {
 
   useEffect(() => {
     let cancelled = false;
-    setVersions([]);
-    setSelectedVersionId("");
-    setVersionError("");
     if (!selectedSession) return () => { cancelled = true; };
     listTimetableVersions(Number(selectedSession)).then(items => {
       if (!cancelled) setVersions(Array.isArray(items) ? items : []);
@@ -1018,6 +1015,9 @@ function Timetable() {
   const handleSessionChange = (event) => {
     if (busy) return;
     setSelectedSession(event.target.value);
+    setVersions([]);
+    setSelectedVersionId("");
+    setVersionError("");
     setPreview(null);
     setOperationError("");
     setNotice("");
