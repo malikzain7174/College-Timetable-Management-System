@@ -30,10 +30,12 @@ async function withPgTransaction(callback, connectionPool = getPgPool()) {
     const actor = currentActor();
     // SET LOCAL is scoped to this transaction, so pooled connections cannot
     // carry administrator identity into subsequent requests.
-    await client.query(
-      "SELECT set_config('timetable.actor_user_id', $1::text, true), set_config('timetable.actor_username', $2::text, true)",
-      [actor.userId == null ? "" : String(actor.userId), actor.username || ""]
-    );
+    if (actor.userId != null) {
+      await client.query(
+        "SELECT set_config('timetable.actor_user_id', $1::text, true), set_config('timetable.actor_username', $2::text, true)",
+        [String(actor.userId), actor.username || ""]
+      );
+    }
     const result = await callback(client);
     await client.query("COMMIT");
     return result;
