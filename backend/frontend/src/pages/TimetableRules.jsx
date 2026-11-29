@@ -189,6 +189,24 @@ const RULE_CATALOG = [
 
     {
         code:
+            "TEACHER_CAMPUS_TRAVEL_MINUTES",
+        name:
+            "Minimum Travel Between Campuses",
+        type:
+            "MinimumTravel",
+        valueKey:
+            "minutes",
+        defaultValue:
+            30,
+        scopes:
+            [
+                "Global",
+                "Teacher"
+            ]
+    },
+
+    {
+        code:
             "BIO_MATH_PARALLEL",
 
         name:

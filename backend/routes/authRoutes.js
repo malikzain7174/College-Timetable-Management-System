@@ -1,7 +1,7 @@
 const express = require("express");
 const { rateLimit } = require("express-rate-limit");
 const auth = require("../services/authService");
-const entries = require("../services/timetableEntryService");
+const { getTeacherVisibleTimetable } = require("../services/teacherTimetableService");
 const { requireSession } = require("../middleware/auth");
 const { HttpError } = require("../lib/httpError");
 
@@ -30,7 +30,7 @@ router.post("/logout", requireSession, async (req, res) => {
 
 router.get("/timetable", requireSession, async (req, res) => {
     if (req.user.role !== "Teacher") throw new HttpError(403, "Teacher access is required.");
-    res.json(await entries.getTimetableForTeacher(req.user.teacherId));
+    res.json(await getTeacherVisibleTimetable(req.user.teacherId));
 });
 
 module.exports = router;

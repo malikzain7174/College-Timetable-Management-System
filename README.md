@@ -64,6 +64,28 @@ Vercel cannot run the SQL Server database itself. Use a hosted SQL Server (for e
 
 A shared lecture is created, moved or deleted for its sections together. Each section can join one active teaching group. The manual and automatic workflows check the same resource and availability rules.
 
+## Timetable reliability and history
+
+- The existing timetable generator provides a **read-only preview** and saves only validated, complete schedules. Session replacement is transactional, so a failed insert restores the original timetable.
+- Common lectures represent the same physical lesson for all linked sections; Biology/Mathematics parallel classes are paired only within the same teaching group and must have different teachers.
+- Configure a `TEACHER_CAMPUS_TRAVEL_MINUTES` rule under **Timetable Rules** (Global or Teacher scope) to allow time for a teacher to travel between the Boys and Girls campuses. A value such as `30` requires at least a 30-minute gap between different-campus lessons for that teacher. No additional travel restriction applies until the rule is enabled.
+- **Timetable → Export CSV** downloads the selected session's entries as an Excel-compatible CSV, without modifying data. Spreadsheet formula-like cell values are escaped.
+- `GET /api/timetable-audit/:academicSessionId` returns up to 100 recent timetable insert/update/delete events (set `?limit=1..200`). Authenticated administrators see old/new values plus the editor's user ID and username for actions performed through the API. Direct SQL maintenance writes may have a null editor.
+- Run `npm run db:migrate` after updating. Migration 002 archives redundant teaching-group memberships in `dbo.TeachingGroupSectionsDuplicateArchive`, removes duplicate copies, and enforces unique membership. Migration 003 creates edit/audit history; migration 004 adds immutable Draft/Published timetable snapshots. **Back up production before migrating.** Review existing duplicates using:
+
+  ```sql
+  SELECT TeachingGroupId, SectionId, COUNT(*) AS Copies
+  FROM dbo.TeachingGroupSections
+  GROUP BY TeachingGroupId, SectionId
+  HAVING COUNT(*) > 1;
+  ```
+
+  After the migration, inspect the archive table to review which duplicate rows were removed. No distinct group membership or timetable entry is deleted by this migration.
+
+- The **Timetable → Version Control** panel offers `Save Draft Snapshot`, `Publish Timetable`, and `Restore Version`. Publishing requires a complete, conflict-free working timetable. The published snapshot stays unchanged while administrators edit the working schedule; teachers see the published version once one exists for a session. Restoring an older version is also transactional and revalidates current teacher, room, section and weekly-period constraints.
+- Administrator version APIs: `GET /api/timetable-versions/:sessionId`, `GET /api/timetable-versions/:sessionId/published`, `GET /api/timetable-versions/:sessionId/version/:versionId`, `POST /api/timetable-versions/:sessionId/draft`, `POST /api/timetable-versions/:sessionId/publish`, and `POST /api/timetable-versions/:sessionId/restore/:versionId`.
+- `sql-regression` in GitHub Actions launches an isolated SQL Server container, runs migrations and synthetic seed, and then the complete SQL integration suite. Production SQL credentials and data are not used.
+
 ## Checks
 
 From `backend`, run `npm test` for the unit tests. To run the SQL regression suite, configure an isolated database whose name starts with `CollegeTimetableTest`, migrate and seed it, then set `RUN_SQL_TESTS=1` and run `npm test`. The SQL tests create and remove synthetic accounts and modify the demo timetable.

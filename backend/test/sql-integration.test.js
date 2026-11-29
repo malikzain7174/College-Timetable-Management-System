@@ -101,11 +101,49 @@ test("SQL-backed timetable and authorization regressions", { skip: process.env.R
             assert.equal(status(await call("/conflicts/validate/" + sessionId), 200).data.isValid, true);
         });
 
+        await t.test("draft, publish, history and validated snapshot restore", async () => {
+            const draft = status(await call("/timetable-versions/" + sessionId + "/draft", "POST", {
+                Label: "QA Draft"
+            }), 201).data;
+            assert.equal(draft.Status, "Draft");
+            const published = status(await call("/timetable-versions/" + sessionId + "/publish", "POST", {
+                Label: "QA Published"
+            }), 201).data;
+            assert.equal(published.Status, "Published");
+            const saved = status(await call("/timetable-versions/" + sessionId + "/published"), 200).data;
+            assert.equal(saved.VersionId, published.VersionId);
+            assert.equal(saved.entries.length, 5);
+            assert.equal(status(await call("/timetable-versions/" + sessionId), 200).data.length, 2);
+            const teacherToken = status(await call("/auth/login", "POST", { username: teacher, password }), 200).token;
+            assert.equal(status(await call("/auth/timetable", "GET", undefined, teacherToken), 200).length, saved.entries.filter(row => row.TeacherId === one.TeacherId).length);
+            await clear();
+            assert.equal((await list()).length, 0);
+            // The teacher still sees the published copy after admin clears working rows.
+            assert.equal(status(await call("/auth/timetable", "GET", undefined, teacherToken), 200).length, saved.entries.filter(row => row.TeacherId === one.TeacherId).length);
+            assert.equal(status(await call("/timetable-versions/" + sessionId + "/published"), 200).data.entries.length, 5);
+            const restored = status(await call("/timetable-versions/" + sessionId + "/restore/" + draft.VersionId, "POST"), 200);
+            assert.equal(restored.data.restoredRows, 5);
+            assert.equal(status(await call("/conflicts/validate/" + sessionId), 200).data.isValid, true);
+            const history = status(await call("/timetable-audit/" + sessionId), 200).history;
+            assert.ok(history.some(event => event.ActorUsername === admin));
+        });
+
         await t.test("parallel manual writes cannot double-book the same teacher and room", async () => {
             await clear();
             const results = await Promise.all([one, two].map(mapping => call("/timetableentries", "POST", entry(mapping))));
             assert.deepEqual(results.map(row => row.status).sort(), [201, 409]);
             assert.equal((await list()).length, 1);
+        });
+
+        await t.test("timetable audit history tracks writes and restricts access", async () => {
+            await clear();
+            status(await call("/timetableentries", "POST", entry()), 201);
+            const audit = status(await call("/timetable-audit/" + sessionId), 200);
+            assert.ok(audit.history.some(item => item.ChangeType === "INSERT"));
+            assert.ok(audit.history.some(item => item.ChangeType === "DELETE"));
+            assert.ok(audit.history.every(item => item.AcademicSessionId === sessionId));
+            status(await call("/timetable-audit/" + sessionId, "GET", undefined, null), 401);
+            status(await call("/timetable-audit/" + sessionId + "?limit=201"), 400);
         });
 
         await t.test("replacement rolls back on a SQL insert failure", async () => {

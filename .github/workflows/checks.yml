@@ -20,3 +20,66 @@ jobs:
       - run: npm ci --prefix backend/frontend
       - run: npm run lint --prefix backend/frontend
       - run: npm run build --prefix backend/frontend
+
+  sql-regression:
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        ports:
+          - 1433:1433
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "CiOnly-SqlServer!Test2026"
+    env:
+      DB_AUTH: sql
+      DB_SERVER: 127.0.0.1
+      DB_PORT: "1433"
+      DB_DATABASE: CollegeTimetableTestCI
+      DB_USER: sa
+      DB_PASSWORD: "CiOnly-SqlServer!Test2026"
+      DB_TRUST_SERVER_CERTIFICATE: "true"
+      RUN_SQL_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --prefix backend
+      - name: Wait for isolated SQL Server and create test database
+        run: |
+          node <<'NODE'
+          const sql = require("./backend/node_modules/mssql");
+          const config = {
+            server: process.env.DB_SERVER,
+            port: Number(process.env.DB_PORT),
+            user: process.env.DB_USER,
+            password: process.env.DB_PASSWORD,
+            database: "master",
+            options: { encrypt: true, trustServerCertificate: true },
+            connectionTimeout: 5000
+          };
+          async function main() {
+            let lastError;
+            for (let attempt = 0; attempt < 40; attempt++) {
+              let pool;
+              try {
+                pool = await new sql.ConnectionPool(config).connect();
+                await pool.request().query("CREATE DATABASE CollegeTimetableTestCI;");
+                await pool.close();
+                return;
+              } catch (error) {
+                lastError = error;
+                if (pool) await pool.close().catch(() => {});
+                await new Promise(resolve => setTimeout(resolve, 3000));
+              }
+            }
+            throw lastError || Error("SQL Server did not become ready");
+          }
+          main().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
+      - run: npm run db:migrate --prefix backend
+      - run: npm run db:seed --prefix backend
+      - run: npm test --prefix backend

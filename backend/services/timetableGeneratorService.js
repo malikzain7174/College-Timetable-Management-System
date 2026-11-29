@@ -263,30 +263,32 @@ const buildTasks = (subjects, rules = []) => {
 
         for (const rows of academicGroups.values()) {
 
+            // Parallel electives must belong to the same teaching group.
+            // Campus + year alone is too broad when a campus has several groups.
             const biologyRow = rows.find(row =>
-
+                row.TeachingGroupId &&
                 isPreMedicalSection(row) &&
-
-                isBiologySubject(row)
-
+                isBiologySubject(row) &&
+                rows.some(other =>
+                    Number(other.TeachingGroupId) === Number(row.TeachingGroupId) &&
+                    isPreEngineeringSection(other) &&
+                    isMathematicsSubject(other)
+                )
             );
 
-
-
-            const mathematicsRow = rows.find(row =>
-
+            const mathematicsRow = biologyRow && rows.find(row =>
+                Number(row.TeachingGroupId) === Number(biologyRow.TeachingGroupId) &&
                 isPreEngineeringSection(row) &&
-
                 isMathematicsSubject(row)
-
             );
 
 
 
-            if (!biologyRow || !mathematicsRow) {
-
+            // These are simultaneous lessons in different classrooms.
+            // A teacher cannot conduct both of them.
+            if (!biologyRow || !mathematicsRow ||
+                Number(biologyRow.TeacherId) === Number(mathematicsRow.TeacherId)) {
                 continue;
-
             }
 
 
@@ -2204,6 +2206,7 @@ const scheduleParallelBioMathTask = ({
 
 
         generatedEntries.push({
+                CampusId: Number(biologyRow.CampusId),
 
 
 
@@ -2306,6 +2309,7 @@ const scheduleParallelBioMathTask = ({
 
 
         generatedEntries.push({
+                CampusId: Number(mathematicsRow.CampusId),
 
 
 
@@ -2735,6 +2739,7 @@ const scheduleTask = ({
 
 
             generatedEntries.push({
+                CampusId: Number(row.CampusId),
 
 
 
