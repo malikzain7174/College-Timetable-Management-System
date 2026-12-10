@@ -80,6 +80,7 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.equal(timingPreview.changedCount,0);
     const revised=await bulkTime({...timing,start:"08:10"});
     assert.equal(revised.changedCount,1);
+    await assert.rejects(bulkTime({...timing,start:"08:10",fingerprint:"stale"},true),err=>err.status===409);
     await bulkTime({...timing,start:"08:10",fingerprint:revised.fingerprint},true);
     assert.equal((await registry.timeSlotService.getTimeSlotById(slot.TimeSlotId)).StartTime,"08:10:00");
     const revert=await bulkTime(timing);
@@ -92,6 +93,10 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.equal(saved.affectedRows, 1);
     assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 1);
     await registry.timetableEntryService.setLectureLock(saved.data.TimetableEntryId,true);
+    const blocked=await bulkTime({...timing,start:"08:20"});
+    assert.equal(blocked.canApply,false);
+    await assert.rejects(bulkTime({...timing,start:"08:20",fingerprint:blocked.fingerprint},true),err=>err.status===409);
+    assert.equal((await registry.timeSlotService.getTimeSlotById(slot.TimeSlotId)).StartTime,"08:00:00");
     assert.equal((await registry.timetableEntryService.getTimetableEntryById(saved.data.TimetableEntryId)).IsLocked,true);
     await assert.rejects(registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId),err=>err.status===409);
     await assert.rejects(registry.timetableEntryService.deleteTimetableEntry(saved.data.TimetableEntryId),err=>err.status===409);

@@ -19,6 +19,8 @@ router.post("/email/test",async(req,res)=>{
  let response;
  try{response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+process.env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:process.env.NOTIFICATION_FROM,to:[recipient],subject:"FCSC timetable test email",text:"This is a test of the timetable notification service. No academic records are included."}),signal:AbortSignal.timeout(10000)});}catch{throw new HttpError(502,"Email request could not be verified. Check provider logs before retrying.");}
  if(!response.ok)throw new HttpError(502,"Email provider rejected the test request.");
+ const result=await response.json().catch(()=>null);
+ if(!result?.id)throw new HttpError(502,"Email provider response could not be verified.");
  res.json({data:{accepted:true}});
 });
 module.exports=router;

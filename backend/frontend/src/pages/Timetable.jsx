@@ -598,7 +598,7 @@ function Timetable() {
 
       const year =
 
-        section.YearName || (section.ClassYearId ? `Class Year ${section.ClassYearId}` : "");
+        section.YearName || (section.ClassYearId ? "Class year unavailable" : "");
 
 
 
@@ -656,7 +656,7 @@ function Timetable() {
 
         section.YearName ||
 
-        (section.ClassYearId ? `Class Year ${section.ClassYearId}` : "Class Year");
+        (section.ClassYearId ? "Class year unavailable" : "Class Year");
 
       const key = `${campus}||${year}`;
 
@@ -1032,6 +1032,7 @@ function Timetable() {
     setOperationError("");
     setNotice("");
     setSearch("");
+    setListPage(1);
     setDayFilter("");
     setReportSearch("");
     setCampusFilter("");
@@ -2039,7 +2040,9 @@ const handleDrop = async (
 
 
 
-          <button
+          
+
+          <details className="tt-export-details"><summary>Download reports</summary><div className="report-export-control"><button
             type="button"
             className="tt-soft-btn"
             onClick={exportTimetableCsv}
@@ -2048,8 +2051,6 @@ const handleDrop = async (
           >
             Export CSV
           </button>
-
-          <details className="tt-export-details" open><summary>Download reports</summary><div className="report-export-control">
             <label htmlFor="report-group">Report order</label>
             <select id="report-group" value={reportGroup} onChange={e=>setReportGroup(e.target.value)} disabled={exporting}>
               <option value="SectionCode">Class-wise</option><option value="TeacherName">Teacher-wise</option>
@@ -2193,6 +2194,52 @@ const handleDrop = async (
 
 
 
+      
+
+      {baseError && <div className="tt-feedback tt-feedback-error" role="alert">
+        {baseError} <button type="button" onClick={() => { setLoading(true); setBaseRevision(value => value + 1); }}>Retry setup</button>
+      </div>}
+      {sessionError && <div className="tt-feedback tt-feedback-error" role="alert">
+        {sessionError} <button type="button" onClick={refreshTimetable}>Retry timetable</button>
+      </div>}
+      {operationError && <p className="tt-feedback tt-feedback-error" role="alert">{operationError}</p>}
+      {notice && <p className="tt-feedback" role="status">{notice}</p>}
+      {preview && (
+        <section className="tt-preview" aria-labelledby="tt-preview-title">
+          <h2 id="tt-preview-title">2. Review preview · {sessionName}</h2>
+          {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved</p>}
+          <p role="status">{preview.isValid
+            ? `Ready to save. ${preview.totalGenerated} new timetable rows.`
+            : `Review required. ${preview.missingAssignments.length} incomplete assignments and ${preview.totalConflicts} conflicts.`}</p>
+          {preview.missingAssignments.length > 0 && <ul className="tt-preview-issues">
+            {preview.missingAssignments.map(item => <li key={item.sectionSubjectId}>
+              <strong>{item.sectionCode} · {item.subjectName}</strong> · {item.scheduledHours} of {item.requiredHours} periods.
+              {" "}{item.reason}
+            </li>)}
+          </ul>}
+          {preview.conflicts.length > 0 && <ul className="tt-preview-issues">
+            {preview.conflicts.map((item, index) => <li key={index}>
+              <strong>{item.type}</strong> · {item.sectionCode || item.teacherName || "Timetable"}. {item.message}
+            </li>)}
+          </ul>}
+          {preview.entries.length > 0 && <details>
+            <summary>Review {preview.entries.length} proposed rows</summary>
+            <div className="tt-table-wrapper tt-preview-table">
+              <table>
+                <thead><tr><th>Section</th><th>Subject</th><th>Teacher</th><th>Day</th><th>Time</th><th>Room</th></tr></thead>
+                <tbody>{preview.entries.map(entry => <tr key={`${entry.SectionSubjectId}-${entry.TimeSlotId}`}>
+                  <td>{entry.SectionCode}</td><td>{entry.SubjectName}</td><td>{entry.TeacherName}</td>
+                  <td>{DAYS[entry.DayOfWeek]}</td><td>{formatTime(entry.StartTime)}</td><td>{entry.RoomNumber}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </details>}
+          <button type="button" className="tt-generate-btn" onClick={handleApply} disabled={busy || !preview.isValid}>
+            Save Timetable
+          </button>
+        </section>
+      )}
+
       <details className="tt-generator-card tt-advanced" aria-label="Timetable versions"><summary>3. Publishing, backups and advanced actions</summary>
         <div className="tt-generator-top">
           <div>
@@ -2251,50 +2298,6 @@ const handleDrop = async (
             {entries.some(row=>row.IsLocked)?"Unlock lessons to clear":"Clear Timetable"}
 
           </button></div></details>
-
-      {baseError && <div className="tt-feedback tt-feedback-error" role="alert">
-        {baseError} <button type="button" onClick={() => { setLoading(true); setBaseRevision(value => value + 1); }}>Retry setup</button>
-      </div>}
-      {sessionError && <div className="tt-feedback tt-feedback-error" role="alert">
-        {sessionError} <button type="button" onClick={refreshTimetable}>Retry timetable</button>
-      </div>}
-      {operationError && <p className="tt-feedback tt-feedback-error" role="alert">{operationError}</p>}
-      {notice && <p className="tt-feedback" role="status">{notice}</p>}
-      {preview && (
-        <section className="tt-preview" aria-labelledby="tt-preview-title">
-          <h2 id="tt-preview-title">2. Review preview · {sessionName}</h2>
-          {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved</p>}
-          <p role="status">{preview.isValid
-            ? `Ready to save. ${preview.totalGenerated} new timetable rows.`
-            : `Review required. ${preview.missingAssignments.length} incomplete assignments and ${preview.totalConflicts} conflicts.`}</p>
-          {preview.missingAssignments.length > 0 && <ul className="tt-preview-issues">
-            {preview.missingAssignments.map(item => <li key={item.sectionSubjectId}>
-              <strong>{item.sectionCode} · {item.subjectName}</strong> · {item.scheduledHours} of {item.requiredHours} periods.
-              {" "}{item.reason}
-            </li>)}
-          </ul>}
-          {preview.conflicts.length > 0 && <ul className="tt-preview-issues">
-            {preview.conflicts.map((item, index) => <li key={index}>
-              <strong>{item.type}</strong> · {item.sectionCode || item.teacherName || "Timetable"}. {item.message}
-            </li>)}
-          </ul>}
-          {preview.entries.length > 0 && <details>
-            <summary>Review {preview.entries.length} proposed rows</summary>
-            <div className="tt-table-wrapper tt-preview-table">
-              <table>
-                <thead><tr><th>Section</th><th>Subject</th><th>Teacher</th><th>Day</th><th>Time</th><th>Room</th></tr></thead>
-                <tbody>{preview.entries.map(entry => <tr key={`${entry.SectionSubjectId}-${entry.TimeSlotId}`}>
-                  <td>{entry.SectionCode}</td><td>{entry.SubjectName}</td><td>{entry.TeacherName}</td>
-                  <td>{DAYS[entry.DayOfWeek]}</td><td>{formatTime(entry.StartTime)}</td><td>{entry.RoomNumber}</td>
-                </tr>)}</tbody>
-              </table>
-            </div>
-          </details>}
-          <button type="button" className="tt-generate-btn" onClick={handleApply} disabled={busy || !preview.isValid}>
-            Save Timetable
-          </button>
-        </section>
-      )}
 
       {showForm && (
 
