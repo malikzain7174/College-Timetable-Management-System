@@ -152,6 +152,17 @@ async function main(){
  assert.equal(await teacherPage.getByRole("link",{name:"Settings",exact:true}).count(),0);
  await teacherPage.screenshot({path:path.join(out,"teacher-portal.png"),fullPage:true});
  await teacherContext.close();
+ const studentContext=await browser.newContext({viewport:{width:1280,height:800}});
+ const studentPage=await studentContext.newPage();
+ studentPage.on("pageerror",error=>errors.push(error.message));
+ const {rows:[studentAccount]}=await getPgPool().query('SELECT "UserId" FROM "Users" WHERE "Username"=$1',["ci-student"]);
+ await require("../postgres/scopedPortalService").change(studentAccount.UserId,{IsActive:true,Password:password});
+ await login(studentPage,base,"ci-student",password);
+ await studentPage.getByRole("heading",{name:"My Class Timetable",exact:true}).waitFor();
+ assert.equal(await studentPage.getByRole("link",{name:"Portal Accounts",exact:true}).count(),0);
+ const denied=await studentPage.evaluate(async()=>fetch("/api/planning/overview/1",{headers:{Authorization:"Bearer "+sessionStorage.getItem("college-timetable-session")}}).then(r=>r.status));
+ assert.equal(denied,403);
+ await studentContext.close();
  assert.deepEqual(errors,[]);
  console.log("Authenticated browser smoke: all "+routes.length+" admin routes on desktop and mobile, department create, lock/unlock, downloads, mobile navigation and teacher portal passed.");
 }
