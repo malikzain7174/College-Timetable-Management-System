@@ -221,6 +221,15 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const cloned=await require("../postgres/sessionCloneService").cloneSession({sourceSessionId:session.AcademicSessionId,name:"CI Next Session",suffix:"NEXT",start:"2027-09-01",end:"2028-06-30"});
     assert.equal(cloned.sections,1);assert.equal(cloned.assignments,2);assert.equal(cloned.codes[0],"CI-A-NEXT");
     const {rows:[notCloned]}=await db.query('SELECT count(*)::int AS n FROM "AcademicSessions" WHERE "SessionName"=$1',["CI Next Session"]);assert.equal(notCloned.n,0);
+    const cloneInput={sourceSessionId:session.AcademicSessionId,name:"CI Next Session",suffix:"NEXT",start:"2027-09-01",end:"2028-06-30"};
+    const cloneService=require("../postgres/sessionCloneService");
+    await assert.rejects(cloneService.cloneSession({...cloneInput,fingerprint:"invalid"},true),err=>err.status===409);
+    await cloneService.cloneSession({...cloneInput,fingerprint:cloned.fingerprint},true);
+    const {rows:[newSession]}=await db.query('SELECT "AcademicSessionId","IsCurrent" FROM "AcademicSessions" WHERE "SessionName"=$1',["CI Next Session"]);
+    assert.equal(newSession.IsCurrent,0);
+    const copied=await getSchedulingData(newSession.AcademicSessionId);
+    assert.equal(copied.assignments.length,2);assert.equal(copied.entries.length,0);
+    assert.equal(require("../services/parallelElectives").parallelElectives(copied).pairs.length,1);
     const imports=require("../postgres/bulkImportService");
     const importBody={kind:"subjects",rows:[{SubjectCode:"CI-IMPORT",SubjectName:"CI Import",DepartmentCode:"CI-D",WeeklyPeriods:"2",CreditHours:"1",Practical:"No"}]};
     const ip=await imports.bulkImport(importBody);
@@ -232,7 +241,8 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const student=await registry.authService.signIn("ci-student","test-only-student-password");
     assert.equal(student.user.role,"Student");
     assert.equal((await registry.authService.getSession(student.token)).role,"Student");
-    assert.ok((await portals.published(student.user)).every(r=>r.section==="CI-A"));
+    const publishedRows=await portals.published(student.user);
+    assert.ok(publishedRows.length>0&&publishedRows.every(r=>r.section==="CI-A"));
     await assert.rejects(portals.create({Role:"Admin",Username:"ci-unauthorized",Password:"test-only-admin-password"}),err=>err.status===400);
     await portals.change(student.user.userId,{IsActive:false});
     assert.equal(await registry.authService.getSession(student.token),null);

@@ -61,6 +61,11 @@ async function main(){
  await page.getByRole("button",{name:"Save availability"}).waitFor();
  await page.getByRole("button",{name:"Conflict remedies",exact:true}).click();
  await page.getByRole("heading",{name:"Suggested conflict remedies"}).waitFor();
+ const {createWorkbook}=await import("../frontend/src/services/reportExport.js");
+ const sample=createWorkbook(["SubjectCode","SubjectName","DepartmentCode","WeeklyPeriods","CreditHours","Practical"],[["CI-XLSX","CI Excel Import","CI-D","2","1","No"]]);
+ await page.getByLabel("Choose Excel workbook").setInputFiles({name:"qa.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(sample)});
+ await page.getByRole("button",{name:"Validate import"}).click();
+ await page.getByText("1 valid rows · 0 invalid rows",{exact:true}).waitFor();
  await page.screenshot({path:path.join(out,"planning-desktop.png"),fullPage:true});
  await page.goto(base+"/subjects");
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
