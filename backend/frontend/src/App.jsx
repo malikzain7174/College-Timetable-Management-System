@@ -1,4 +1,5 @@
 import "./App.css";
+import "./Workspace.css";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
 
@@ -301,6 +302,7 @@ function Workspace({ user, onSignOut }) {
 
     return (
         <div className="app" onKeyDown={event => { if (event.key === "Escape") closeMenu(); }}>
+            <a className="skip-link" href="#workspace-content">Skip to main content</a>
             <header className="mobile-header">
                 <Link to="/" onClick={closeMenu}>College Timetable</Link>
                 <button type="button" aria-controls="workspace-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
@@ -311,13 +313,15 @@ function Workspace({ user, onSignOut }) {
                 <div className="logo"><h2>College</h2><span>Timetable System</span></div>
                 <nav aria-label="Main navigation">
                     <NavLink to="/" end className={linkClass} onClick={closeMenu}>{admin ? "🏠 Dashboard" : "📅 My Timetable"}</NavLink>
-                    {admin && pages.map(([path, label, icon]) => (
-                        <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>
-                    ))}
+                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules"]],["Operations",["/academic-operations","/teacher-accounts"]]].map(([group,paths])=>
+                       <div className="nav-group" key={group}><span className="nav-group-label">{group}</span>{paths.map(path=>{
+                         const [,label,icon]=pages.find(item=>item[0]===path);
+                         return <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>;
+                       })}</div>)}
                 </nav>
-                <button type="button" className="sidebar-signout" onClick={onSignOut}>Sign out</button>
+                <div className="workspace-account"><span>{user.username}</span><small>{admin?"Administrator":"Teacher"}</small><button type="button" className="sidebar-signout" onClick={onSignOut}>Sign out</button></div>
             </aside>
-            <main className="main-content">
+            <main className="main-content" id="workspace-content" tabIndex={-1}>
                 <Routes>
                     <Route path="/" element={admin ? <Dashboard user={user} /> : <TeacherTimetable />} />
                     {admin && pages.map(([path, , , Page]) => <Route key={path} path={path} element={<Page />} />)}

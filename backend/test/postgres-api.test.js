@@ -47,6 +47,9 @@ test("PostgreSQL Express API: health, login, authorized routes and logout", { sk
 
     response = await fetch(base + "/api/sections", { headers });
     assert.equal(response.status, 401);
+    const {consumeLoginAttempt}=require("../postgres/loginThrottle");
+    for(let i=0;i<15;i++)assert.equal((await consumeLoginAttempt("192.0.2.9")).allowed,true);
+    assert.equal((await consumeLoginAttempt("192.0.2.9")).allowed,false);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     await closePgPool();

@@ -9,20 +9,20 @@
    HEADER
 ========================= */
 
-.subjects-header {
+.subjects-page .subjects-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 25px;
 }
 
-.subjects-header h1 {
+.subjects-page .subjects-header h1 {
     margin: 0;
     font-size: 30px;
     color: #1e293b;
 }
 
-.subjects-header p {
+.subjects-page .subjects-header p {
     margin-top: 6px;
     color: #64748b;
 }
@@ -32,7 +32,7 @@
    ADD BUTTON
 ========================= */
 
-.add-subject-btn {
+.subjects-page .add-subject-btn {
     border: none;
     background: #2563eb;
     color: white;
@@ -43,7 +43,7 @@
     font-weight: 600;
 }
 
-.add-subject-btn:hover {
+.subjects-page .add-subject-btn:hover {
     background: #1d4ed8;
 }
 
@@ -52,7 +52,7 @@
    FORM CARD
 ========================= */
 
-.subject-form-card {
+.subjects-page .subject-form-card {
     background: white;
     border-radius: 12px;
     padding: 25px;
@@ -60,19 +60,19 @@
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
 }
 
-.form-header {
+.subjects-page .form-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 20px;
 }
 
-.form-header h2 {
+.subjects-page .form-header h2 {
     margin: 0;
     color: #1e293b;
 }
 
-.close-btn {
+.subjects-page .close-btn {
     border: none;
     background: #f1f5f9;
     width: 34px;
@@ -87,27 +87,27 @@
    FORM
 ========================= */
 
-.form-grid {
+.subjects-page .form-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 20px;
 }
 
-.form-group {
+.subjects-page .form-group {
     display: flex;
     flex-direction: column;
 }
 
-.form-group label {
+.subjects-page .form-group label {
     font-size: 14px;
     font-weight: 600;
     color: #334155;
     margin-bottom: 7px;
 }
 
-.form-group input[type="text"],
-.form-group input[type="number"],
-.form-group select {
+.subjects-page .form-group input[type="text"],
+.subjects-page .form-group input[type="number"],
+.subjects-page .form-group select {
     padding: 11px 12px;
     border: 1px solid #cbd5e1;
     border-radius: 7px;
@@ -115,8 +115,8 @@
     outline: none;
 }
 
-.form-group input:focus,
-.form-group select:focus {
+.subjects-page .form-group input:focus,
+.subjects-page .form-group select:focus {
     border-color: #2563eb;
 }
 
@@ -125,18 +125,18 @@
    CHECKBOX
 ========================= */
 
-.checkbox-group {
+.subjects-page .checkbox-group {
     justify-content: center;
 }
 
-.checkbox-group label {
+.subjects-page .checkbox-group label {
     display: flex;
     align-items: center;
     gap: 10px;
     cursor: pointer;
 }
 
-.checkbox-group input[type="checkbox"] {
+.subjects-page .checkbox-group input[type="checkbox"] {
     width: 18px;
     height: 18px;
 }
@@ -146,15 +146,15 @@
    FORM ACTIONS
 ========================= */
 
-.form-actions {
+.subjects-page .form-actions {
     display: flex;
     justify-content: flex-end;
     gap: 10px;
     margin-top: 25px;
 }
 
-.cancel-btn,
-.save-btn {
+.subjects-page .cancel-btn,
+.subjects-page .save-btn {
     padding: 11px 20px;
     border-radius: 7px;
     border: none;
@@ -162,17 +162,17 @@
     font-weight: 600;
 }
 
-.cancel-btn {
+.subjects-page .cancel-btn {
     background: #e2e8f0;
     color: #334155;
 }
 
-.save-btn {
+.subjects-page .save-btn {
     background: #2563eb;
     color: white;
 }
 
-.save-btn:hover {
+.subjects-page .save-btn:hover {
     background: #1d4ed8;
 }
 
@@ -181,7 +181,7 @@
    TOOLBAR
 ========================= */
 
-.subjects-toolbar {
+.subjects-page .subjects-toolbar {
     background: white;
     padding: 18px;
     border-radius: 10px;
@@ -192,11 +192,11 @@
     gap: 20px;
 }
 
-.search-box {
+.subjects-page .search-box {
     flex: 1;
 }
 
-.search-box input {
+.subjects-page .search-box input {
     width: 100%;
     box-sizing: border-box;
     padding: 11px 14px;
@@ -205,16 +205,16 @@
     outline: none;
 }
 
-.search-box input:focus {
+.subjects-page .search-box input:focus {
     border-color: #2563eb;
 }
 
-.subject-count {
+.subjects-page .subject-count {
     color: #64748b;
     font-size: 14px;
 }
 
-.subject-count strong {
+.subjects-page .subject-count strong {
     color: #1e293b;
 }
 
@@ -223,27 +223,27 @@
    TABLE
 ========================= */
 
-.subjects-table-card {
+.subjects-page .subjects-table-card {
     background: white;
     border-radius: 12px;
     overflow: hidden;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
 }
 
-.table-wrapper {
+.subjects-page .table-wrapper {
     overflow-x: auto;
 }
 
-table {
+.subjects-page table {
     width: 100%;
     border-collapse: collapse;
 }
 
-thead {
+.subjects-page thead {
     background: #f1f5f9;
 }
 
-th {
+.subjects-page th {
     text-align: left;
     padding: 14px;
     font-size: 13px;
@@ -251,7 +251,7 @@ th {
     white-space: nowrap;
 }
 
-td {
+.subjects-page td {
     padding: 14px;
     border-top: 1px solid #e2e8f0;
     font-size: 14px;
@@ -259,7 +259,7 @@ td {
     white-space: nowrap;
 }
 
-tbody tr:hover {
+.subjects-page tbody tr:hover {
     background: #f8fafc;
 }
 
@@ -268,7 +268,7 @@ tbody tr:hover {
    BADGES
 ========================= */
 
-.badge {
+.subjects-page .badge {
     display: inline-block;
     padding: 5px 9px;
     border-radius: 20px;
@@ -276,22 +276,22 @@ tbody tr:hover {
     font-weight: 600;
 }
 
-.badge.active {
+.subjects-page .badge.active {
     background: #dcfce7;
     color: #166534;
 }
 
-.badge.inactive {
+.subjects-page .badge.inactive {
     background: #fee2e2;
     color: #991b1b;
 }
 
-.badge.practical {
+.subjects-page .badge.practical {
     background: #fef3c7;
     color: #92400e;
 }
 
-.badge.theory {
+.subjects-page .badge.theory {
     background: #dbeafe;
     color: #1e40af;
 }
@@ -301,13 +301,13 @@ tbody tr:hover {
    ACTION BUTTONS
 ========================= */
 
-.action-buttons {
+.subjects-page .action-buttons {
     display: flex;
     gap: 7px;
 }
 
-.edit-btn,
-.delete-btn {
+.subjects-page .edit-btn,
+.subjects-page .delete-btn {
     border: none;
     padding: 7px 11px;
     border-radius: 6px;
@@ -316,21 +316,21 @@ tbody tr:hover {
     font-weight: 600;
 }
 
-.edit-btn {
+.subjects-page .edit-btn {
     background: #dbeafe;
     color: #1d4ed8;
 }
 
-.delete-btn {
+.subjects-page .delete-btn {
     background: #fee2e2;
     color: #dc2626;
 }
 
-.edit-btn:hover {
+.subjects-page .edit-btn:hover {
     background: #bfdbfe;
 }
 
-.delete-btn:hover {
+.subjects-page .delete-btn:hover {
     background: #fecaca;
 }
 
@@ -339,14 +339,14 @@ tbody tr:hover {
    LOADING / EMPTY
 ========================= */
 
-.loading,
-.empty-state {
+.subjects-page .loading,
+.subjects-page .empty-state {
     padding: 60px;
     text-align: center;
     color: #64748b;
 }
 
-.empty-state h3 {
+.subjects-page .empty-state h3 {
     color: #334155;
     margin-bottom: 5px;
 }
@@ -362,17 +362,17 @@ tbody tr:hover {
         padding: 20px;
     }
 
-    .subjects-header {
+    .subjects-page .subjects-header {
         flex-direction: column;
         align-items: flex-start;
         gap: 15px;
     }
 
-    .form-grid {
+    .subjects-page .form-grid {
         grid-template-columns: 1fr;
     }
 
-    .subjects-toolbar {
+    .subjects-page .subjects-toolbar {
         flex-direction: column;
         align-items: stretch;
     }

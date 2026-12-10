@@ -34,9 +34,12 @@ async function backupWorkingTimetable(db, sessionId, label) {
   `,[sessionId,label,JSON.stringify(entries),entries.length,actor.userId,actor.username]);
   return snapshot.VersionId;
 }
-async function clearEntries(db,sessionId) {
-  const backupVersionId = await backupWorkingTimetable(db,sessionId,"Automatic backup before clearing or replacing timetable");
-  const {rowCount}=await db.query('DELETE FROM "TimetableEntries" WHERE "AcademicSessionId"=$1',[positiveId(sessionId,"session ID")]);
+async function clearEntries(db,sessionId,{preserveLocked=false}={}) {
+  const key=positiveId(sessionId,"session ID");
+  const {rows:[locked]}=await db.query('SELECT COUNT(*)::integer AS n FROM "TimetableEntries" WHERE "AcademicSessionId"=$1 AND "IsLocked"',[key]);
+  if(locked.n&&!preserveLocked)throw new HttpError(409,"Unlock all protected lectures before clearing or restoring this timetable.");
+  const backupVersionId = await backupWorkingTimetable(db,key,"Automatic backup before clearing or replacing timetable");
+  const {rowCount}=await db.query('DELETE FROM "TimetableEntries" WHERE "AcademicSessionId"=$1 AND NOT "IsLocked"',[key]);
   return {deletedRows:rowCount||0,backupVersionId};
 }
 
@@ -120,6 +123,7 @@ async function withExistingLecture(key,operation) {
 async function updateTimetableEntry(key,body) {
   const entry=readEntry(body);
   return withExistingLecture(key,async(db,data,previous)=>{
+    if(previous.some(row=>row.IsLocked))throw new HttpError(409,"Unlock this lecture before editing it.");
     if(entry.AcademicSessionId!==Number(data.session.AcademicSessionId))
       throw new HttpError(409,"An existing lesson cannot be moved to another academic session.");
     const changes=buildLecture(data,entry,previous);
@@ -140,6 +144,7 @@ async function updateTimetableEntry(key,body) {
 }
 async function deleteTimetableEntry(key) {
   return withExistingLecture(key,async(db,data,previous)=>{
+    if(previous.some(row=>row.IsLocked))throw new HttpError(409,"Unlock this lecture before deleting it.");
     await backupWorkingTimetable(db,data.session.AcademicSessionId,"Automatic backup before deleting lecture");
     const ids=previous.map(row=>row.TimetableEntryId);
     const result=await db.query('DELETE FROM "TimetableEntries" WHERE "TimetableEntryId"=ANY($1::integer[])',[ids]);
@@ -147,8 +152,16 @@ async function deleteTimetableEntry(key) {
   });
 }
 
+async function setLectureLock(key,locked){
+  if(typeof locked!=="boolean")throw new HttpError(400,"Locked must be true or false.");
+  return withExistingLecture(key,async(db,_data,previous)=>{
+    const ids=previous.map(row=>row.TimetableEntryId);
+    const {rowCount}=await db.query('UPDATE "TimetableEntries" SET "IsLocked"=$1,"UpdatedAt"=(now() AT TIME ZONE \'UTC\') WHERE "TimetableEntryId"=ANY($2::integer[]) AND "IsLocked"<>$1',[locked,ids]);
+    return {locked,affectedRows:rowCount};
+  });
+}
 module.exports={
-  clearEntries,createTimetableEntry,deleteTimetableEntry,getTimetableEntryById,insertEntries,
+  setLectureLock,clearEntries,createTimetableEntry,deleteTimetableEntry,getTimetableEntryById,insertEntries,
   getAllTimetableEntries:()=>listEntries(),
   getTimetableEntriesBySession:sessionId=>listEntries({sessionId}),
   getTimetableForTeacher:teacherId=>listEntries({teacherId}),

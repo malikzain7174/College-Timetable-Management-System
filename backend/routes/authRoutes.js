@@ -15,7 +15,8 @@ const limitSignIn = rateLimit({
     message: { message: "Too many sign-in attempts. Try again in a few minutes." }
 });
 
-router.post("/login", limitSignIn, async (req, res) => {
+const loginLimiter = process.env.DB_PROVIDER === "postgres" ? require("../postgres/loginThrottle").persistentLoginLimit : limitSignIn;
+router.post("/login", loginLimiter, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const { username, password } = req.body || {};
     res.json(await auth.signIn(username, password));

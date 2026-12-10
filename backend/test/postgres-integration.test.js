@@ -79,6 +79,16 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     });
     assert.equal(saved.affectedRows, 1);
     assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 1);
+    await registry.timetableEntryService.setLectureLock(saved.data.TimetableEntryId,true);
+    assert.equal((await registry.timetableEntryService.getTimetableEntryById(saved.data.TimetableEntryId)).IsLocked,true);
+    await assert.rejects(registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId),err=>err.status===409);
+    await assert.rejects(registry.timetableEntryService.deleteTimetableEntry(saved.data.TimetableEntryId),err=>err.status===409);
+    const lockedPreview=await registry.timetableGeneratorService.generateTimetable({academicSessionId:session.AcademicSessionId,clearExisting:true,previewOnly:true});
+    assert.equal(lockedPreview.preservedLockedRows,1);
+    assert.equal(lockedPreview.totalGenerated,0);
+    await registry.timetableGeneratorService.generateTimetable({academicSessionId:session.AcademicSessionId,clearExisting:true,previewOnly:false,previewFingerprint:lockedPreview.previewFingerprint});
+    assert.equal((await registry.timetableEntryService.getTimetableEntryById(saved.data.TimetableEntryId)).IsLocked,true);
+    await registry.timetableEntryService.setLectureLock(saved.data.TimetableEntryId,false);
     const preview = await registry.timetableGeneratorService.generateTimetable({
       academicSessionId: session.AcademicSessionId,
       clearExisting: false,

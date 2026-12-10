@@ -12,8 +12,12 @@ function getPgPool() {
     }
     // The pg package must be installed and locked before activating this path.
     const { Pool } = require("pg");
+    // Preserve pg's existing certificate-verifying behavior explicitly.
+    const url = new URL(process.env.DATABASE_URL);
+    if (["prefer", "require", "verify-ca"].includes(url.searchParams.get("sslmode")) &&
+        url.searchParams.get("uselibpqcompat") !== "true") url.searchParams.set("sslmode", "verify-full");
     pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: url.toString(),
       max: Math.max(1, Math.min(10, Number(process.env.PG_POOL_MAX) || 3)),
       idleTimeoutMillis: 10000,
       connectionTimeoutMillis: 5000

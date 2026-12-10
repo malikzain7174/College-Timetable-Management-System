@@ -1250,6 +1250,15 @@ function Timetable() {
     }
   };
 
+  const toggleLectureLock = async entry => {
+    if(busy)return;
+    setSaving(true);setOperationError("");setPreview(null);
+    try{await api.patch(apiUrl("/api/timetableentries/"+entry.TimetableEntryId+"/lock"),{Locked:!entry.IsLocked});
+      setNotice(entry.IsLocked?"Lecture unlocked.":"Lecture locked. Regeneration will preserve it.");
+      refreshTimetable();
+    }catch(error){setOperationError(error.response?.data?.message||"Could not change lecture lock.");}
+    finally{setSaving(false);}
+  };
   const handleGenerate = async () => {
     if (!selectedSession || busy) return;
     try {
@@ -2120,7 +2129,7 @@ const handleDrop = async (
 
             />
 
-            <span>Replace existing timetable</span>
+            <span>Regenerate unlocked lectures (preserve locked lessons)</span>
 
           </label>
 
@@ -2152,11 +2161,11 @@ const handleDrop = async (
 
             onClick={handleDeleteAll}
 
-            disabled={busy || entries.length === 0}
+            disabled={busy || entries.length === 0 || entries.some(row=>row.IsLocked)}
 
           >
 
-            Clear Timetable
+            {entries.some(row=>row.IsLocked)?"Unlock lessons to clear":"Clear Timetable"}
 
           </button>
 
@@ -2218,6 +2227,7 @@ const handleDrop = async (
       {preview && (
         <section className="tt-preview" aria-labelledby="tt-preview-title">
           <h2 id="tt-preview-title">Timetable preview for {sessionName}</h2>
+          {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved</p>}
           <p role="status">{preview.isValid
             ? `Ready to save. ${preview.totalGenerated} new timetable rows.`
             : `Review required. ${preview.missingAssignments.length} incomplete assignments and ${preview.totalConflicts} conflicts.`}</p>
@@ -2807,6 +2817,7 @@ const handleDrop = async (
                         <td>
 
                           <div className="tt-actions">
+                            <button type="button" className="tt-soft-btn tt-lock-btn" aria-pressed={Boolean(entry.IsLocked)} onClick={()=>toggleLectureLock(entry)} disabled={busy}>{entry.IsLocked?"Unlock":"Lock"}</button>
 
                             <button
 
@@ -2814,7 +2825,7 @@ const handleDrop = async (
 
                               className="tt-edit-btn"
 
-                              onClick={() => handleEdit(entry)} disabled={busy}
+                              onClick={() => handleEdit(entry)} disabled={busy || entry.IsLocked}
 
                             >
 
@@ -2830,7 +2841,7 @@ const handleDrop = async (
 
                               className="tt-delete-btn"
 
-                              onClick={() => handleDeleteEntry(entry)} disabled={busy}
+                              onClick={() => handleDeleteEntry(entry)} disabled={busy || entry.IsLocked}
 
                             >
 
