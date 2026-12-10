@@ -13,7 +13,7 @@ async function bulkTime(body={},apply=false){
   const {rows:sessions}=await db.query('SELECT "AcademicSessionId","SessionName" FROM "AcademicSessions" ORDER BY "AcademicSessionId"');
   for(const session of sessions)await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",["timetable:session:"+session.AcademicSessionId]);
   await db.query('LOCK TABLE "TimeSlots" IN SHARE ROW EXCLUSIVE MODE');
-  const {rows:slots}=await db.query(`SELECT "TimeSlotId","DayOfWeek","SlotName","IsActive",to_char("StartTime",'HH24:MI:SS') AS "StartTime",to_char("EndTime",'HH24:MI:SS') AS "EndTime" FROM "TimeSlots" ORDER BY "DayOfWeek","StartTime","TimeSlotId"`);
+  const {rows:slots}=await db.query(`SELECT "TimeSlotId","DayOfWeek","SlotName","IsActive","SlotType",to_char("StartTime",'HH24:MI:SS') AS "StartTime",to_char("EndTime",'HH24:MI:SS') AS "EndTime" FROM "TimeSlots" ORDER BY "DayOfWeek","StartTime","TimeSlotId"`);
   const proposed=buildBulkTimePlan(slots,body);
   const oldMap=new Map(slots.map(r=>[r.TimeSlotId,r]));
   const changeMap=new Map(proposed.filter(r=>slotKey(r)!==slotKey(oldMap.get(r.TimeSlotId))).map(r=>[r.TimeSlotId,r]));

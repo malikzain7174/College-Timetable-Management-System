@@ -23,3 +23,8 @@ test("completion uses distinct scheduled slots and ignores inactive demand",()=>
     assert.equal(report.missing,2);
     assert.equal(report.completionPercent,33);
 });
+
+test("breaks never inflate teaching capacity or completion",()=>{
+ const report=scheduleFeasibility({assignments:[row],timeSlots:[{TimeSlotId:1,DayOfWeek:1,IsActive:1,SlotType:"Lecture"},{TimeSlotId:2,DayOfWeek:1,IsActive:1,SlotType:"Break"}],rules:[],entries:[{SectionSubjectId:1,TimeSlotId:2}]});
+ assert.equal(report.activeSlots,1);assert.equal(report.scheduled,0);assert.equal(report.canPossiblyFit,false);
+});

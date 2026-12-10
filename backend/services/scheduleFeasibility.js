@@ -1,9 +1,10 @@
+const {isTeachingSlot}=require("./slotTypes");
 const { activeAssignments } = require("./schedulingConstraints");
 const { getBestRule } = require("./timetableRuleService");
 
 // Necessary capacity checks only: passing these bounds does not guarantee a feasible schedule.
 function scheduleFeasibility(data) {
-    const slots = data.timeSlots.filter(slot => slot.IsActive);
+    const slots = data.timeSlots.filter(isTeachingSlot);
     const dayCounts = new Map();
     for (const slot of slots) dayCounts.set(slot.DayOfWeek, (dayCounts.get(slot.DayOfWeek) || 0) + 1);
     const assignments = activeAssignments(data.assignments);
@@ -42,9 +43,11 @@ function scheduleFeasibility(data) {
         });
     }
     const required = assignments.reduce((n,row)=>n+Number(row.WeeklyHours||0),0);
-    const placed = new Set(data.entries.map(row=>row.SectionSubjectId+":"+row.TimeSlotId));
+    const teachingIds=new Set(slots.map(row=>row.TimeSlotId));
+    const validEntries=data.entries.filter(row=>teachingIds.has(row.TimeSlotId));
+    const placed = new Set(validEntries.map(row=>row.SectionSubjectId+":"+row.TimeSlotId));
     const perAssignment = new Map();
-    for (const row of data.entries) {
+    for (const row of validEntries) {
         if (!perAssignment.has(row.SectionSubjectId)) perAssignment.set(row.SectionSubjectId,new Set());
         perAssignment.get(row.SectionSubjectId).add(row.TimeSlotId);
     }

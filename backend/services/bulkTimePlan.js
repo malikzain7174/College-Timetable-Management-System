@@ -1,5 +1,6 @@
 "use strict";
 const {HttpError}=require("../lib/httpError");
+const {isBreak}=require("./slotTypes");
 const time=n=>String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0")+":00";
 function integer(value,label,min,max){
  const n=Number(value);if(!Number.isInteger(n)||n<min||n>max)throw new HttpError(400,label+" must be between "+min+" and "+max+".");return n;
@@ -16,7 +17,6 @@ function buildBulkTimePlan(slots,body={}){
  for(const day of days){
   const daySlots=slots.filter(row=>Number(row.DayOfWeek)===day).sort((a,b)=>a.StartTime.localeCompare(b.StartTime)||a.TimeSlotId-b.TimeSlotId);
   if(!daySlots.length)throw new HttpError(400,"A selected day has no existing time slots. Add slots first.");
-  const isBreak=row=>/\bbreak\b|\brecess\b/i.test(row.SlotName||"");
   const periods=daySlots.filter(row=>!isBreak(row));
   let cursor=start;
   for(const row of daySlots){

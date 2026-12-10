@@ -1,3 +1,4 @@
+const {isTeachingSlot}=require("../services/slotTypes");
 "use strict";
 const {getPgPool,withPgAdvisoryLock}=require("./client");
 const {getSchedulingData}=require("./timetableData");
@@ -72,7 +73,7 @@ async function substituteSuggestions(sessionId,date,absentTeacher,db=getPgPool()
   if(dayEvents.some(event=>event.EventType==="Holiday"))return {date,holiday:true,lessons:[]};
   const absent=new Set(dayEvents.filter(event=>event.EventType==="TeacherLeave").map(event=>Number(event.TeacherId)));
   absent.add(absentTeacher);
-  const slots=data.timeSlots.filter(slot=>slot.IsActive);
+  const slots=data.timeSlots.filter(isTeachingSlot);
   const slotMap=new Map(slots.map(slot=>[Number(slot.TimeSlotId),slot]));
   const today=data.entries.filter(entry=>Number(entry.DayOfWeek)===day);
   const dutyRows=duties.map(duty=>({TeacherId:duty.SubstituteTeacherId,TimeSlotId:duty.TimeSlotId,CampusId:duty.CampusId,ClassType:"Regular",SectionSubjectId:"duty-"+duty.DutyId,SubjectId:duty.SubjectId}));

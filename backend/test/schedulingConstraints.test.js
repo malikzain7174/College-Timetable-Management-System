@@ -51,3 +51,13 @@ test("validation detects an invalid lab or a split shared lecture", () => {
     const shared = [{ ...base, ClassType: "Common", TimeSlotId: 1 }, { ...pair, ClassType: "Common", TimeSlotId: 2 }];
     assert.ok(evaluateSchedule(data, shared).conflicts.some(row => row.type === "Shared Lecture Conflict"));
 });
+
+test("a typed break is never a teaching period, even with an active flag",()=>{
+ const breakSlot={...slot(2),SlotType:"Break",IsActive:1};
+ const report=evaluateSchedule({...data,timeSlots:[slot(1),breakSlot,slot(3)]},[{...base,ClassType:"Regular",TimeSlotId:2}]);
+ assert.ok(report.conflicts.some(row=>/break/i.test(row.message)));
+ const {isTeachingSlot}=require("../services/slotTypes");
+ assert.equal(isTeachingSlot({...slot(1),IsActive:0}),false);
+ assert.equal(isTeachingSlot({...slot(1),SlotName:"Break"}),false);
+ assert.equal(isTeachingSlot({...slot(1),SlotType:"Lecture",IsActive:1}),true);
+});
