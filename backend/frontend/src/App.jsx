@@ -20,7 +20,7 @@ import { getAllTeachers } from "./services/teacherService";
 import { getAllRooms } from "./services/roomService";
 import { getAllTimeSlots } from "./services/timeSlotService";
 import { getAllSectionSubjects } from "./services/sectionSubjectService";
-import { getConflictSummary } from "./services/conflictService";
+import { getConflictSummary, getFeasibility } from "./services/conflictService";
 
 const pages = [
     ["/sections", "Sections", "🏫", Sections, "Set up classes and academic sessions"],
@@ -126,6 +126,7 @@ function Dashboard({ user }) {
     const [stats, setStats] = useState(null);
     const [health, setHealth] = useState(null);
     const [schedule, setSchedule] = useState(null);
+    const [feasibility, setFeasibility] = useState(null);
     const [error, setError] = useState("");
     const [reload, setReload] = useState(0);
 
@@ -152,15 +153,17 @@ function Dashboard({ user }) {
                 const prepared = !!current && assignments.some(assignment => assignment.IsActive && currentSectionIds.has(assignment.SectionId))
                     && rooms.some(room => room.IsActive) && slots.some(slot => slot.IsActive);
                 setStats({ counts: [sections.length, subjects.length, teachers.length, rooms.length], prepared, current });
-                const summary = current ? await getConflictSummary(current.AcademicSessionId) : null;
+                const [summary, capacity] = current ? await Promise.all([getConflictSummary(current.AcademicSessionId), getFeasibility(current.AcademicSessionId)]) : [null,null];
                 if (!cancelled) {
                     setSchedule(summary);
+                    setFeasibility(capacity);
                     setError("");
                 }
             } catch {
                 if (!cancelled) {
                     setStats(null);
                     setSchedule(null);
+                    setFeasibility(null);
                     setError("Unable to load dashboard data. Check the connection and retry.");
                 }
             }
@@ -189,6 +192,12 @@ function Dashboard({ user }) {
                 ))}
             </section>
             {error && <p className="app-error" role="alert">{error} <button onClick={() => setReload(value => value + 1)}>Retry</button></p>}
+            {feasibility && <section className="panel" style={{marginBottom:20}} aria-label="Scheduling readiness">
+                <div className="panel-header"><div><h2>Scheduling readiness</h2><p>{feasibility.scheduled} of {feasibility.required} required weekly periods scheduled · {feasibility.activeSlots} active slots</p></div><Link to="/timetable" className="primary-action">Review timetable</Link></div>
+                <progress aria-label="Weekly schedule completion" max="100" value={feasibility.completionPercent} style={{width:"100%",height:16}} />
+                <p><strong>{feasibility.completionPercent}% complete</strong> · {feasibility.missing} periods remaining</p>
+                {feasibility.issues.length > 0 && <div className="app-error" role="status"><strong>Scheduling capacity must be resolved</strong><ul>{feasibility.issues.map((issue,index)=><li key={index}>{issue.message}</li>)}</ul></div>}
+            </section>}
             <section className="dashboard-grid">
                 <div className="panel">
                     <div className="panel-header">

@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { Link } from "react-router-dom";
+import { getFeasibility } from "../services/conflictService";
 import { getAllSections, getSectionLookups } from "../services/sectionService";
 
 import { getAllSectionSubjects } from "../services/sectionSubjectService";
@@ -1252,6 +1253,11 @@ function Timetable() {
       setOperationError("");
       setNotice("");
       setPreview(null);
+      const feasibility = await getFeasibility(Number(selectedSession));
+      if (!feasibility.canPossiblyFit) {
+        setOperationError(feasibility.issues.map(issue => issue.message).join(" "));
+        return;
+      }
       const { data } = await generateTimetable(Number(selectedSession), clearExisting, { previewOnly: true });
       setPreview(data);
     } catch (error) {
@@ -1269,6 +1275,7 @@ function Timetable() {
       setOperationError("");
       await generateTimetable(Number(selectedSession), clearExisting, { previewFingerprint: preview.previewFingerprint });
       setNotice(`Timetable saved for ${sessionName}.`);
+      setVersionRevision(value => value + 1);
       setPreview(null);
       refreshTimetable();
       setViewMode("class");
@@ -1282,15 +1289,16 @@ function Timetable() {
 
   const handleDeleteAll = async () => {
     if (!selectedSession || busy || entries.length === 0) return;
-    if (!window.confirm(`Clear the saved timetable for ${sessionName}?`)) return;
+    if (window.prompt(`Type CLEAR to remove the working timetable for ${sessionName}. A recovery draft will be saved first.`) !== "CLEAR") return;
     try {
       setDeleting(true);
       setOperationError("");
       setPreview(null);
       await deleteGeneratedTimetable(Number(selectedSession));
+      setVersionRevision(value => value + 1);
       refreshTimetable();
       setViewMode("list");
-      setNotice(`Timetable cleared for ${sessionName}.`);
+      setNotice(`Timetable cleared for ${sessionName}. Automatic recovery draft available in Version Control.`);
     } catch (error) {
       setOperationError(error.response?.data?.message || "Failed to clear the timetable.");
     } finally {

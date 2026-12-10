@@ -96,7 +96,9 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.equal(published.Status, "Published");
     assert.equal((await versions.getPublishedVersion(session.AcademicSessionId)).entries.length, 1);
     assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);
-    await registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId);
+    const cleared = await registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId);
+    assert.ok(cleared.backupVersionId);
+    assert.equal((await versions.getVersion(session.AcademicSessionId, cleared.backupVersionId)).entries.length, 1);
     assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 0);
     // Publishing is immutable even when the working draft is cleared.
     assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);

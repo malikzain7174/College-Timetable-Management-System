@@ -136,13 +136,13 @@ async function restoreVersion(sessionId, versionId) {
                 throw new HttpError(409, "The snapshot references assignments or resources that have changed.");
             }
             return {
-                ...assignment, ...slot, ...saved,
+                ...saved, ...assignment, ...slot, RoomId: saved.RoomId,
                 RoomName: room.RoomName, RoomNumber: room.RoomNumber
             };
         });
         const report = evaluateSchedule(data, restored);
-        if (!report.isValid) {
-            throw new HttpError(422, "The saved version no longer meets current scheduling requirements.", report);
+        if (report.conflicts.length > 0) {
+            throw new HttpError(422, "The saved version conflicts with current scheduling requirements.", report);
         }
         await clearEntries(db, sessionId);
         const ids = await insertEntries(db, restored.map(snapshotEntry));

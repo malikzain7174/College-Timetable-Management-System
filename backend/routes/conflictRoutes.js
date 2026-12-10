@@ -5,7 +5,8 @@ const router = express.Router();
 const {
     getAllConflicts,
     getConflictSummary,
-    validateTimetable
+    validateTimetable,
+    getFeasibility
 } = require(
     "../controllers/conflictController"
 );
@@ -28,5 +29,7 @@ router.get(
     validateTimetable
 );
 
+
+router.get("/feasibility/:academicSessionId", getFeasibility);
 
 module.exports = router;
