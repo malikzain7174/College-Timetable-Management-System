@@ -26,7 +26,7 @@ const selectEntries=`
    concat_ws(' ',t."FirstName",NULLIF(t."LastName",'')) AS "TeacherName",
    r."RoomNumber",r."RoomName",r."RoomType",r."Capacity",
    ts."DayOfWeek",to_char(ts."StartTime",'HH24:MI:SS') AS "StartTime",
-   to_char(ts."EndTime",'HH24:MI:SS') AS "EndTime",ts."SlotName",
+   to_char(ts."EndTime",'HH24:MI:SS') AS "EndTime",ts."SlotName",ts."SlotType",
    grp."TeachingGroupId",grp."ActiveGroupCount",a."SessionName",a."IsCurrent"
  FROM "TimetableEntries" te
  JOIN "SectionSubjects" ss ON ss."SectionSubjectId"=te."SectionSubjectId"
@@ -84,7 +84,7 @@ function createTimetableData(pool=getPgPool()) {
     `,[key]);
     const {rows:timeSlots}=await db.query(`
       SELECT "TimeSlotId","DayOfWeek",to_char("StartTime",'HH24:MI:SS') AS "StartTime",
-        to_char("EndTime",'HH24:MI:SS') AS "EndTime","SlotName","IsActive"
+        to_char("EndTime",'HH24:MI:SS') AS "EndTime","SlotName","IsActive","SlotType"
       FROM "TimeSlots" ORDER BY "DayOfWeek","StartTime","TimeSlotId"
     `);
     const {rows:rooms}=await db.query(`

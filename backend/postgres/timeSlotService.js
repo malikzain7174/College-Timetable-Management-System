@@ -3,9 +3,11 @@
 // Isolated PostgreSQL implementation. Not wired to Express until the
 // remaining SQL Server services are migrated and end-to-end tests pass.
 const { getPgPool } = require("./client");
+const { HttpError } = require("../lib/httpError");
+const {isBreak} = require("../services/slotTypes");
 
 const select = `SELECT "TimeSlotId", "DayOfWeek", to_char("StartTime", 'HH24:MI:SS') AS "StartTime",
-  to_char("EndTime", 'HH24:MI:SS') AS "EndTime", "SlotName", "IsActive" FROM "TimeSlots"`;
+  to_char("EndTime", 'HH24:MI:SS') AS "EndTime", "SlotName", "IsActive", "SlotType" FROM "TimeSlots"`;
 const id = input => {
   const number = Number(input);
   if (!Number.isSafeInteger(number) || number < 1) throw new TypeError("A positive time slot ID is required.");
@@ -23,7 +25,9 @@ const payload = slot => {
   if (!Number.isInteger(day) || day < 1 || day > 7) throw new TypeError("DayOfWeek must be between 1 and 7.");
   const start = validTime(slot.StartTime), end = validTime(slot.EndTime);
   if (start >= end) throw new TypeError("EndTime must be after StartTime.");
-  return [day, start, end, slot.SlotName || null, flag(slot.IsActive)];
+  const type=slot.SlotType ?? (isBreak(slot)?"Break":"Lecture");
+  if(!["Lecture","Break"].includes(type))throw new HttpError(400,"Choose Lecture or Break.");
+  return [day, start, end, slot.SlotName || (type==="Break"?"Break":null), type==="Break"?0:flag(slot.IsActive),type];
 };
 
 function createTimeSlotService(pool = getPgPool()) {
@@ -52,17 +56,21 @@ function createTimeSlotService(pool = getPgPool()) {
 
   const createTimeSlot = async slot =>
     (await pool.query(`
-      INSERT INTO "TimeSlots" ("DayOfWeek", "StartTime", "EndTime", "SlotName", "IsActive")
-      VALUES ($1, $2::time, $3::time, $4, $5)
+      INSERT INTO "TimeSlots" ("DayOfWeek", "StartTime", "EndTime", "SlotName", "IsActive","SlotType")
+      VALUES ($1, $2::time, $3::time, $4, $5,$6)
       RETURNING "TimeSlotId"
     `, payload(slot))).rows[0];
 
-  const updateTimeSlot = async (timeSlotId, slot) =>
-    (await pool.query(`
+  const updateTimeSlot = async (timeSlotId, slot) => {
+    const values=payload(slot);
+    const result=await pool.query(`
       UPDATE "TimeSlots" SET "DayOfWeek" = $2, "StartTime" = $3::time,
-        "EndTime" = $4::time, "SlotName" = $5, "IsActive" = $6
-      WHERE "TimeSlotId" = $1
-    `, [id(timeSlotId), ...payload(slot)])).rowCount;
+        "EndTime" = $4::time, "SlotName" = $5, "IsActive" = $6,"SlotType"=$7
+      WHERE "TimeSlotId" = $1 AND ($6::smallint=1 OR NOT EXISTS(SELECT 1 FROM "TimetableEntries" e WHERE e."TimeSlotId"=$1))
+    `, [id(timeSlotId), ...values]);
+    if(!result.rowCount)throw new HttpError(409,"A slot with scheduled lectures cannot be changed into a break or disabled. Move its lectures first.");
+    return result.rowCount;
+  };
 
   const deleteTimeSlot = async timeSlotId =>
     (await pool.query('DELETE FROM "TimeSlots" WHERE "TimeSlotId" = $1', [id(timeSlotId)])).rowCount;

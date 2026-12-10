@@ -1,3 +1,4 @@
+const {isTeachingSlot}=require("./slotTypes");
 const { getBestRule, getMatchingRules } = require("./timetableRuleService");
 const { teacherTravelViolation } = require("./teacherTravel");
 
@@ -67,7 +68,7 @@ function ruleViolation({ row, teacherId, subjectId, sectionId, slot, allEntries,
     const matches = (code, key, value) => getMatchingRules(rules, code, context)
         .some(rule => Number(rule.RuleValueObject?.[key]) === value);
 
-    const today = timeSlots.filter(item => item.DayOfWeek === slot.DayOfWeek);
+    const today = timeSlots.filter(item => isTeachingSlot(item) && item.DayOfWeek === slot.DayOfWeek);
     const idsToday = new Set(today.map(item => item.TimeSlotId));
     const period = today.filter(item => item.StartTime < slot.StartTime).length + 1;
     const previousToday = allEntries.filter(item => idsToday.has(item.TimeSlotId));
@@ -116,7 +117,8 @@ function lectureProblems(rows, otherEntries, data) {
         if (!problems.some(problem => problem.type === type)) problems.push({ type, message });
     };
 
-    if (!slot?.IsActive || !room?.IsActive) add("Inactive Resource Conflict", "The room or time slot is inactive.");
+    if (!isTeachingSlot(slot)) add("Non-teaching Slot Conflict", "Lessons can only be scheduled in active teaching periods, never during a break.");
+    if (!room?.IsActive) add("Inactive Resource Conflict", "The room is inactive.");
     const sections = new Set(rows.map(row => row.SectionId));
     const students = [...new Map(rows.map(row => [row.SectionId, row.StudentCount || 0])).values()]
         .reduce((sum, count) => sum + count, 0);
@@ -145,7 +147,7 @@ function lectureProblems(rows, otherEntries, data) {
         if (sections.has(other.SectionId)) add("Section Conflict", "A section already has a lesson at this time.");
     }
 
-    const activeSlots = data.timeSlots.filter(item => item.IsActive);
+    const activeSlots = data.timeSlots.filter(isTeachingSlot);
     for (const row of rows) {
         const problem = assignmentProblem(row);
         if (problem) add("Inactive or Invalid Assignment", problem);
@@ -153,7 +155,7 @@ function lectureProblems(rows, otherEntries, data) {
             (row.AssignedTeacherId !== undefined && row.AssignedTeacherId !== row.TeacherId)) {
             add("Assignment Changed", "The saved lesson no longer matches the section or its assigned teacher.");
         }
-        if (slot?.IsActive) {
+        if (isTeachingSlot(slot)) {
             const rule = ruleViolation({
                 row, teacherId: row.TeacherId, subjectId: row.SubjectId, sectionId: row.SectionId,
                 slot, allEntries: otherEntries, timeSlots: activeSlots, rules: data.rules

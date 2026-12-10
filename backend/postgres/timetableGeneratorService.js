@@ -1,3 +1,4 @@
+const {isTeachingSlot}=require("../services/slotTypes");
 const { createHash } = require("node:crypto");
 const { HttpError } = require("../lib/httpError");
 const timetableRuleService = require("./timetableRuleService");
@@ -3482,7 +3483,7 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         const subjects = activeAssignments(data.assignments)
             .filter(row => !assignmentProblem(row))
             .map(row => ({ ...row, WeeklyHours: Math.max(0, row.WeeklyHours - (counts.get(row.SectionSubjectId) || 0)) }));
-        const timeSlots = data.timeSlots.filter(slot => slot.IsActive);
+        const timeSlots = data.timeSlots.filter(isTeachingSlot);
         const rooms = data.rooms.filter(room => room.IsActive);
         const rules = data.rules;
         const needed = subjects.filter(row => row.WeeklyHours > 0);

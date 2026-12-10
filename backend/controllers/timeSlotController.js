@@ -186,10 +186,13 @@ const createTimeSlot = async (
             StartTime,
             EndTime,
             SlotName,
+            SlotType,
             IsActive
         } = req.body;
 
 
+        if (SlotType !== undefined && !["Lecture","Break"].includes(SlotType)) return res.status(400).json({message:"Choose Lecture or Break."});
+        if (process.env.DB_PROVIDER !== "postgres" && SlotType === "Break") return res.status(400).json({message:"Explicit slot types require PostgreSQL."});
         const dayOfWeek =
             Number(DayOfWeek);
 
@@ -285,8 +288,9 @@ const createTimeSlot = async (
                     SlotName:
                         SlotName?.trim() || null,
 
+                    SlotType,
                     IsActive:
-                        parseBoolean(
+                        SlotType === "Break" ? false : parseBoolean(
                             IsActive,
                             true
                         )
@@ -371,10 +375,13 @@ const updateTimeSlot = async (
             StartTime,
             EndTime,
             SlotName,
+            SlotType,
             IsActive
         } = req.body;
 
 
+        if (SlotType !== undefined && !["Lecture","Break"].includes(SlotType)) return res.status(400).json({message:"Choose Lecture or Break."});
+        if (process.env.DB_PROVIDER !== "postgres" && SlotType === "Break") return res.status(400).json({message:"Explicit slot types require PostgreSQL."});
         const dayOfWeek =
             Number(DayOfWeek);
 
@@ -463,8 +470,9 @@ const updateTimeSlot = async (
                     SlotName:
                         SlotName?.trim() || null,
 
+                    SlotType,
                     IsActive:
-                        parseBoolean(
+                        SlotType === "Break" ? false : parseBoolean(
                             IsActive,
                             true
                         )
@@ -480,6 +488,7 @@ const updateTimeSlot = async (
 
     } catch (error) {
 
+        if(error.status===409||error.status===400)return res.status(error.status).json({message:error.message});
         console.error(
             "UPDATE TIME SLOT ERROR:",
             error
