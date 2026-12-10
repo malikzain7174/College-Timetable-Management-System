@@ -6,10 +6,12 @@ const { createTimeSlotService } = require("../postgres/timeSlotService");
 
 function fixture(rows = [{ TimeSlotId: 4 }]) {
   const calls = [];
-  return { calls, async query(sql, args = []) {
+  const db = { calls, async query(sql, args = []) {
     calls.push({ sql, args });
+    if(sql.includes('SELECT "AcademicSessionId" FROM "AcademicSessions"'))return {rows:[{AcademicSessionId:1}],rowCount:1};
     return { rows, rowCount: rows.length };
-  } };
+  }, async connect(){return {...db,release(){}};} };
+  return db;
 }
 test("time slot list returns formatted times and original property names", async () => {
   const db = fixture([{ TimeSlotId: 4, StartTime: "08:00:00", EndTime: "08:40:00" }]);
@@ -24,7 +26,7 @@ test("time slot creation binds values and returns generated ID", async () => {
   assert.deepEqual(await service.createTimeSlot({
     DayOfWeek: 1, StartTime: "08:00", EndTime: "08:40", SlotName: "Period 1", IsActive: true
   }), { TimeSlotId: 4 });
-  assert.deepEqual(db.calls[0].args, [1, "08:00:00", "08:40:00", "Period 1", 1]);
+  assert.deepEqual(db.calls[0].args, [1, "08:00:00", "08:40:00", "Period 1", 1, "Lecture"]);
   assert.match(db.calls[0].sql, /RETURNING "TimeSlotId"/);
 });
 test("overlap lookup preserves strict interval semantics and excludes current ID", async () => {
@@ -57,3 +59,5 @@ test("update, deletion and deactivation return row counts", async () => {
   assert.equal(await service.deactivateTimeSlot(4), 1);
   assert.equal(await service.deleteTimeSlot(4), 1);
 });
+
+test("explicit break type always stores a non-teaching flag",async()=>{const db=fixture();const service=createTimeSlotService(db);await service.createTimeSlot({DayOfWeek:1,StartTime:"10:30",EndTime:"11:00",SlotType:"Break",SlotName:"Rest",IsActive:true});assert.deepEqual(db.calls[0].args,[1,"10:30:00","11:00:00","Rest",0,"Break"]);});
