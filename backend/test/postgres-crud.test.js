@@ -19,23 +19,25 @@ test("subjects: create returns inserted ID and binds user input", async () => {
   const service = createSubjectService(pool);
   assert.deepEqual(await service.createSubject({
     SubjectCode: "O'Hara", SubjectName: "Database", CreditHours: 2.5,
-    WeeklyHours: 3, IsPractical: true, IsActive: true
+    WeeklyHours: 3, IsPractical: true, IsActive: true, DepartmentId: 8
   }), { SubjectId: 11 });
   assert.match(pool.calls[0].sql, /RETURNING "SubjectId"/);
   assert.doesNotMatch(pool.calls[0].sql, /O'Hara/);
   assert.equal(pool.calls[0].values[0], "O'Hara");
-  assert.deepEqual(pool.calls[0].values.slice(-2), [1, 1]);
+  assert.deepEqual(pool.calls[0].values.slice(-3), [1, 1, 8]);
 });
 
 test("subjects: list, fetch, update and delete keep existing return conventions", async () => {
   const pool = fakePool([{ SubjectId: 11 }]);
   const service = createSubjectService(pool);
   assert.equal((await service.getAllSubjects()).length, 1);
+  assert.match(pool.calls[0].sql,/LEFT JOIN "Departments"/);
   assert.equal((await service.getSubjectById(11)).SubjectId, 11);
   assert.equal(await service.updateSubject(11, {
     SubjectCode: "CS", SubjectName: "Computer Science", CreditHours: null,
-    WeeklyHours: 4, IsPractical: false, IsActive: true
+    WeeklyHours: 4, IsPractical: false, IsActive: true, DepartmentId: 9
   }), 1);
+  assert.equal(pool.calls.at(-1).values.at(-1),9);
   assert.equal(await service.deleteSubject(11), 1);
   assert.deepEqual(pool.calls.at(-1).values, [11]);
   await assert.rejects(service.deleteSubject("invalid"), TypeError);
