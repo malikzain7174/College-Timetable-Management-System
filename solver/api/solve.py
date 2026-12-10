@@ -91,6 +91,18 @@ def solve(payload):
     return result
 
 class handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        # Readiness probe: fixed tiny synthetic problem, no user data or secrets.
+        result = solve({"size": 1, "constraints": [{"ids": [0], "lower": 1, "upper": 1}], "qualityDays": []})
+        ready = result["status"] == "OPTIMAL" and result.get("selected") == [0]
+        body = json.dumps({"status": "ok" if ready else "unavailable", "engine": "CP-SAT"}).encode()
+        self.send_response(200 if ready else 503)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         token = os.environ.get("CP_SAT_SOLVER_TOKEN", "")
         supplied = self.headers.get("Authorization", "")
