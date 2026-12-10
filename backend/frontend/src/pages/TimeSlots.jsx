@@ -13,6 +13,7 @@ import {
 
 import "./TimeSlots.css";
 import BulkTiming from "./BulkTiming";
+import {isBreak,isTeachingSlot} from "../services/slotTypes";
 
 
 const DAY_OPTIONS = [
@@ -35,6 +36,7 @@ const initialFormData = {
     EndTime: "",
 
     SlotName: "",
+    SlotType: "Lecture",
 
     IsActive: true
 };
@@ -323,6 +325,7 @@ function TimeSlots() {
 
             SlotName:
                 slot.SlotName || "",
+            SlotType: isBreak(slot)?"Break":"Lecture",
 
             IsActive:
                 Boolean(
@@ -433,6 +436,7 @@ function TimeSlots() {
 
             SlotName:
                 formData.SlotName.trim(),
+            SlotType:formData.SlotType,
 
             IsActive:
                 Boolean(
@@ -743,6 +747,11 @@ function TimeSlots() {
                             </div>
 
 
+                            <div className="timeslot-form-group"><label htmlFor="SlotType">Slot Type *</label>
+                              <select id="SlotType" value={formData.SlotType} disabled={saving} onChange={e=>setFormData(old=>({...old,SlotType:e.target.value,SlotName:e.target.value==="Break"?"Break":old.SlotType==="Break"?"":old.SlotName,IsActive:e.target.value==="Lecture"}))}>
+                                <option value="Lecture">Lecture / Teaching period</option><option value="Break">Break / Non-teaching time</option>
+                              </select><small>{formData.SlotType==="Break"?"Excluded from generation and lecture counts automatically.":"Only active teaching periods can receive lectures."}</small>
+                            </div>
                             {/* SLOT NAME */}
 
                             <div className="timeslot-form-group">
@@ -825,7 +834,7 @@ function TimeSlots() {
 
                             {/* ACTIVE */}
 
-                            <div className="timeslot-checkbox-group">
+                            {formData.SlotType==="Lecture"&&<div className="timeslot-checkbox-group">
 
                                 <label>
 
@@ -844,12 +853,12 @@ function TimeSlots() {
                                     />
 
                                     <span>
-                                        Active Time Slot
+                                        Available for teaching
                                     </span>
 
                                 </label>
 
-                            </div>
+                            </div>}
 
                         </div>
 
@@ -934,6 +943,7 @@ function TimeSlots() {
             </div>
 
 
+            <div className="slot-summary" role="status"><strong>{timeSlots.filter(isTeachingSlot).length} teaching periods / week</strong><span>{timeSlots.filter(isBreak).length} breaks / week</span><span>{timeSlots.filter(s=>!isBreak(s)&&!isTeachingSlot(s)).length} disabled periods</span></div>
             {/* TABLE */}
 
             <div className="timeslots-table-card">
@@ -1084,7 +1094,7 @@ function TimeSlots() {
 
                                                 <td>
 
-                                                    {slot.IsActive ? (
+                                                    {isBreak(slot)?<span className="timeslot-badge timeslot-break">Break · non-teaching</span>:isTeachingSlot(slot) ? (
 
                                                         <span className="timeslot-badge timeslot-active">
                                                             Active

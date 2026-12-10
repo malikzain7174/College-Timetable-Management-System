@@ -92,6 +92,7 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     });
     assert.equal(saved.affectedRows, 1);
     assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 1);
+    await assert.rejects(registry.timeSlotService.updateTimeSlot(slot.TimeSlotId,{DayOfWeek:1,StartTime:"08:00",EndTime:"08:40",SlotName:"Break",SlotType:"Break",IsActive:true}),err=>err.status===409);
     await registry.timetableEntryService.setLectureLock(saved.data.TimetableEntryId,true);
     const blocked=await bulkTime({...timing,start:"08:20"});
     assert.equal(blocked.canApply,false);
@@ -172,6 +173,10 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     await accounts.changeAccount(account.UserId,{IsActive:false});
     assert.equal(await registry.authService.getSession(teacherLogin.token),null);
     await assert.rejects(accounts.changeAccount(logged.user.userId,{IsActive:false}),err=>err.status===404);
+    const recess=await registry.timeSlotService.createTimeSlot({DayOfWeek:1,StartTime:"08:40",EndTime:"09:00",SlotName:"Morning pause",SlotType:"Break",IsActive:true});
+    const storedBreak=await registry.timeSlotService.getTimeSlotById(recess.TimeSlotId);
+    assert.equal(storedBreak.SlotType,"Break");assert.equal(storedBreak.IsActive,0);
+    await assert.rejects(registry.timetableEntryService.createTimetableEntry({SectionSubjectId:assignment.SectionSubjectId,RoomId:room.RoomId,TimeSlotId:recess.TimeSlotId,AcademicSessionId:session.AcademicSessionId,ClassType:"Regular"}),err=>err.status===409&&/break/i.test(err.message));
     await registry.authService.signOut(logged.token);
     assert.equal(await registry.authService.getSession(logged.token), null);
   } finally {

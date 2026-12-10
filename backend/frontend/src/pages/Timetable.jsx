@@ -1,4 +1,5 @@
 import { notify } from "../services/notifications";
+import {isTeachingSlot,buildSlotLayout} from "../services/slotTypes";
 import {
 
   Fragment,
@@ -390,69 +391,10 @@ function Timetable() {
 
 
 
-  const slotsByDay = useMemo(() => {
+  const {teaching:slotsByDay,breaks:breaksByDay}=useMemo(()=>buildSlotLayout(timeSlots),[timeSlots]);
+  const breakPositions=useMemo(()=>new Set([...breaksByDay.values()].flatMap(positions=>[...positions.keys()])),[breaksByDay]);
 
-    const map = new Map();
-
-
-
-    timeSlots
-
-      .filter((slot) => slot.IsActive !== false)
-
-      .forEach((slot) => {
-
-        const day = Number(slot.DayOfWeek);
-
-        if (!map.has(day)) map.set(day, []);
-
-        map.get(day).push(slot);
-
-      });
-
-
-
-    for (const [day, list] of map) {
-
-      map.set(
-
-        day,
-
-        list.sort((a, b) =>
-
-          String(a.StartTime || "").localeCompare(String(b.StartTime || ""))
-
-        )
-
-      );
-
-    }
-
-
-
-    return map;
-
-  }, [timeSlots]);
-
-
-
-  const activeDays = useMemo(() => {
-
-    const entryDays = [...new Set(entries.map((e) => Number(e.DayOfWeek)).filter((d) => DAYS[d]))]
-
-      .sort((a, b) => a - b);
-
-
-
-    if (entryDays.length) return entryDays;
-
-
-
-    return [...slotsByDay.keys()].filter((d) => DAYS[d]).sort((a, b) => a - b);
-
-  }, [entries, slotsByDay]);
-
-
+  const activeDays=useMemo(()=>[...slotsByDay.keys()].filter(day=>DAYS[day]&&slotsByDay.get(day).length).sort((a,b)=>a-b),[slotsByDay]);
 
   const maxPeriods = useMemo(() => {
 
@@ -484,7 +426,7 @@ function Timetable() {
 
 
 
-      let index = list.findIndex(
+      const index = list.findIndex(
 
         (slot) => Number(slot.TimeSlotId) === Number(entry.TimeSlotId)
 
@@ -492,15 +434,6 @@ function Timetable() {
 
 
 
-      if (index < 0) {
-
-        index = list.findIndex(
-
-          (slot) => formatTime(slot.StartTime) === formatTime(entry.StartTime)
-
-        );
-
-      }
 
 
 
@@ -514,35 +447,12 @@ function Timetable() {
 
 
 
-  const getTimeForPeriod = (period, preferredDay) => {
-
-    const preferred = (slotsByDay.get(preferredDay) || [])[period - 1];
-
-
-
-    if (preferred) {
-
-      return `${formatTime(preferred.StartTime)}-${formatTime(preferred.EndTime)}`;
-
-    }
-
-
-
-    for (const day of activeDays) {
-
-      const slot = (slotsByDay.get(day) || [])[period - 1];
-
-      if (slot) return `${formatTime(slot.StartTime)}-${formatTime(slot.EndTime)}`;
-
-    }
-
-
-
-    return "—";
-
+  const getTimeForPeriod = (period,day) => {
+    const slot=(slotsByDay.get(Number(day))||[])[period-1];
+    return slot ? formatTime(slot.StartTime)+"-"+formatTime(slot.EndTime) : "—";
   };
-
-
+  const getBreakTime=(period,day)=>(breaksByDay.get(Number(day))?.get(period)||[])
+    .map(slot=>formatTime(slot.StartTime)+"-"+formatTime(slot.EndTime)).join(" / ")||"—";
 
   const campusOptions = useMemo(
 
@@ -1902,15 +1812,17 @@ const handleDrop = async (
 
 
 
-  const regularHeaderDay =
-
-    activeDays.find((day) => day !== 5) || activeDays[0] || 1;
-
-
+  // Group days by their actual configured teaching and break times, not by a fixed weekday assumption.
+  const timingGroups=Array.from(activeDays.reduce((groups,day)=>{
+    const key=JSON.stringify([...(slotsByDay.get(day)||[]).map(s=>[s.StartTime,s.EndTime]),[...(breaksByDay.get(day)||new Map())].map(([position,rows])=>[position,rows.map(s=>[s.StartTime,s.EndTime])])]);
+    const group=groups.get(key)||{day,days:[]};group.days.push(day);groups.set(key,group);return groups;
+  },new Map()).values());
+  const timingLabel=group=>group.days.map(day=>DAYS[day].slice(0,3).toUpperCase()).join(", ");
+  const breakCell=(className,key)=><td key={key} className={className}><span>B<br/>R<br/>E<br/>A<br/>K</span></td>;
 
   const renderPeriodHeaders = () => {
 
-    const cells = [];
+    const cells = breakPositions.has(0)?[<th key="break-0" className="tt-report-break-head">BREAK</th>]:[];
 
 
 
@@ -1928,11 +1840,11 @@ const handleDrop = async (
 
 
 
-      if (period === 3 && periodIndexes.length > 3) {
+      if (breakPositions.has(period)) {
 
         cells.push(
 
-          <th key="break" className="tt-report-break-head">
+          <th key={`break-${period}`} className="tt-report-break-head">
 
             BREAK
 
@@ -1954,7 +1866,7 @@ const handleDrop = async (
 
   const renderTimeHeaders = (label, day) => {
 
-    const cells = [];
+    const cells = breakPositions.has(0)?[<th key={label+"-break-0"} className="tt-report-break-time">{getBreakTime(0,day)}</th>]:[];
 
 
 
@@ -1972,13 +1884,13 @@ const handleDrop = async (
 
 
 
-      if (period === 3 && periodIndexes.length > 3) {
+      if (breakPositions.has(period)) {
 
         cells.push(
 
-          <th key={`${label}-break`} className="tt-report-break-time">
+          <th key={`${label}-break-${period}`} className="tt-report-break-time">
 
-            —
+            {getBreakTime(period,day)}
 
           </th>
 
@@ -2449,7 +2361,7 @@ const handleDrop = async (
 
                   {timeSlots
 
-                    .filter((slot) => slot.IsActive !== false)
+                    .filter(isTeachingSlot)
 
                     .sort(
 
@@ -3098,14 +3010,15 @@ const handleDrop = async (
               <thead>
                 <tr>
                   <th className="tt-editor-class-head">CLASS</th>
+                  {breakPositions.has(0)&&<th className="tt-editor-break-head">BREAK<small>{getBreakTime(0,editorDay)}</small></th>}
                   {periodIndexes.map((period) => (
                     <Fragment key={`editor-head-${period}`}>
                       <th>
                         <strong>Period {period}</strong>
                         <small>{getTimeForPeriod(period, editorDay)}</small>
                       </th>
-                      {period === 3 && periodIndexes.length > 3 && (
-                        <th className="tt-editor-break-head">BREAK</th>
+                      {breakPositions.has(period) && (
+                        <th className="tt-editor-break-head">BREAK<small>{getBreakTime(period,editorDay)}</small></th>
                       )}
                     </Fragment>
                   ))}
@@ -3123,6 +3036,7 @@ const handleDrop = async (
                       )}
                     </th>
 
+                    {breakPositions.has(0)&&breakCell("tt-editor-break-cell","leading-break")}
                     {periodIndexes.map((period) => {
                       const entry = getEntryForEditorCell(
                         section.SectionId,
@@ -3185,7 +3099,7 @@ const handleDrop = async (
                             )}
                           </td>
 
-                          {period === 3 && periodIndexes.length > 3 && (
+                          {breakPositions.has(period) && (
                             <td className="tt-editor-break-cell">
                               B<br />R<br />E<br />A<br />K
                             </td>
@@ -3286,28 +3200,7 @@ const handleDrop = async (
 
 
 
-                      <tr>
-
-                        <th className="tt-report-label-col">MON-SAT</th>
-
-                        {renderTimeHeaders("regular", regularHeaderDay)}
-
-                      </tr>
-
-
-
-                      {slotsByDay.has(5) && (
-
-                        <tr>
-
-                          <th className="tt-report-label-col">FRI</th>
-
-                          {renderTimeHeaders("friday", 5)}
-
-                        </tr>
-
-                      )}
-
+                      {timingGroups.map(group=><tr key={group.day}><th className="tt-report-label-col">{timingLabel(group)}</th>{renderTimeHeaders("day-"+group.day,group.day)}</tr>)}
                     </thead>
 
 
@@ -3342,7 +3235,9 @@ const handleDrop = async (
 
 
 
-                          {periodIndexes.map((period) => {
+                          {breakPositions.has(0)&&breakCell("tt-report-break-cell","leading-break")}
+                          {breakPositions.has(0)&&breakCell("tt-report-break-cell","leading-break")}
+                        {periodIndexes.map((period) => {
 
                             const cellGroups = getClassCellGroups(
 
@@ -3420,7 +3315,7 @@ const handleDrop = async (
 
 
 
-                                {period === 3 && periodIndexes.length > 3 && (
+                                {breakPositions.has(period) && (
 
                                   <td className="tt-report-break-cell">
 
@@ -3526,15 +3421,15 @@ const handleDrop = async (
 
                     <tr>
 
-                      <th rowSpan="3">SR.</th>
+                      <th rowSpan={1+timingGroups.length}>SR.</th>
 
-                      <th rowSpan="3">TEACHER NAME</th>
+                      <th rowSpan={1+timingGroups.length}>TEACHER NAME</th>
 
-                      <th rowSpan="3">SUBJECT</th>
+                      <th rowSpan={1+timingGroups.length}>SUBJECT</th>
 
                       {renderPeriodHeaders()}
 
-                      <th rowSpan="3">
+                      <th rowSpan={1+timingGroups.length}>
 
                         TOTAL
 
@@ -3552,20 +3447,7 @@ const handleDrop = async (
 
 
 
-                    <tr>
-
-                      {renderTimeHeaders("teacher-regular", regularHeaderDay)}
-
-                    </tr>
-
-
-
-                    <tr>
-
-                      {renderTimeHeaders("teacher-friday", 5)}
-
-                    </tr>
-
+                    {timingGroups.map(group=><tr key={group.day}>{renderTimeHeaders("teacher-"+group.day,group.day)}</tr>)}
                   </thead>
 
 
@@ -3678,7 +3560,7 @@ const handleDrop = async (
 
 
 
-                              {period === 3 && periodIndexes.length > 3 && (
+                              {breakPositions.has(period) && (
 
                                 <td className="tt-report-break-cell">
 

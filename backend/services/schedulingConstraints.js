@@ -117,8 +117,7 @@ function lectureProblems(rows, otherEntries, data) {
         if (!problems.some(problem => problem.type === type)) problems.push({ type, message });
     };
 
-    if (!isTeachingSlot(slot)) add("Non-teaching Slot Conflict", "Lessons can only be scheduled in active teaching periods, never during a break.");
-    if (!room?.IsActive) add("Inactive Resource Conflict", "The room is inactive.");
+    if (!isTeachingSlot(slot) || !room?.IsActive) add("Inactive Resource Conflict", "Lessons require an active teaching period and room; breaks cannot receive lectures.");
     const sections = new Set(rows.map(row => row.SectionId));
     const students = [...new Map(rows.map(row => [row.SectionId, row.StudentCount || 0])).values()]
         .reduce((sum, count) => sum + count, 0);

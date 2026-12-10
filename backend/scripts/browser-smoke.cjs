@@ -65,7 +65,9 @@ async function main(){
  await page.locator(".teacher-picker-options").first().getByRole("checkbox",{name:/CI Computing/}).check();
  await page.getByRole("button",{name:"Remove CI Computing"}).waitFor();
  await page.screenshot({path:path.join(out,"teacher-form.png"),fullPage:true});
- await page.goto(base+"/timeslots");await page.getByRole("button",{name:"Quick Schedule Builder",exact:true}).click();
+ await page.goto(base+"/timeslots");await page.getByText("1 teaching periods / week",{exact:true}).waitFor();
+ await page.getByText("1 breaks / week",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Quick Schedule Builder",exact:true}).click();
  await page.getByLabel("First period starts").fill("08:10");await page.getByLabel("Last period (minutes)").fill("40");
  await page.getByRole("button",{name:"Preview new timings"}).click();
  await page.getByRole("heading",{name:/Preview ·/}).waitFor();
@@ -105,6 +107,10 @@ async function main(){
    assert.ok(bytes.length>500);
    assert.equal(bytes.subarray(0,label==="Export Excel"?2:5).toString(),label==="Export Excel"?"PK":"%PDF-");
  }
+ await page.getByRole("button",{name:/Class Wise/}).click();
+ await page.locator(".tt-class-report-table").first().waitFor();
+ assert.equal(await page.locator(".tt-class-report-table").first().locator(".tt-report-period-head").count(),1);
+ assert.equal(await page.locator(".tt-class-report-table").first().locator(".tt-report-break-head").count(),1);
  await page.screenshot({path:path.join(out,"timetable-desktop.png"),fullPage:true});
  await page.setViewportSize({width:390,height:844});
  for(const route of routes){
