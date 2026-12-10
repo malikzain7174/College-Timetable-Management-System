@@ -3475,6 +3475,7 @@ const validateArrangementRooms = (
 
 // ======================================================
 
+const {qualityScore}=require('../services/planningMetrics');
 async function generateTimetable({ academicSessionId, clearExisting, previewOnly, previewFingerprint }) {
     return withTimetableLock(academicSessionId, async db => {
         const data = await getSchedulingData(academicSessionId, db);
@@ -3524,10 +3525,10 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
           }));
           const report=evaluateSchedule(data,[...reservedEntries,...candidateRows]);
           const missing=report.missingAssignments.reduce((n,row)=>n+row.requiredHours-row.scheduledHours,0);
-          const score=[report.totalConflicts,missing,-candidateRows.length];
+          const score=[report.totalConflicts,missing,qualityScore([...reservedEntries,...candidateRows],timeSlots),-candidateRows.length];
           if(!best||score.some((n,i)=>n<best.score[i]&&score.slice(0,i).every((v,j)=>v===best.score[j])))best={candidates:candidateRows,result:report,score};
           attempts++;
-          if(report.isValid)break;
+          // Compare all existing bounded candidates for workload quality.
         }
         const {candidates,result}=best;
         const fingerprint = createHash("sha256").update(JSON.stringify({
@@ -3536,7 +3537,7 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         const response = {
             ...result, academicSessionId, totalGenerated: candidates.length, taskCount: tasks.length,
             unscheduledCount: result.missingAssignments.length, unscheduled: result.missingAssignments,
-            attempts, preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
+            attempts, optimizationCost:best.score[2], preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
             previewFingerprint: fingerprint, entries: candidates
         };
         if (previewOnly) return response;
