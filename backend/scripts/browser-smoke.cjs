@@ -76,6 +76,7 @@ async function main(){
  await page.getByRole("button",{name:"Save test recipient"}).click();await page.getByText("Test recipient updated.").waitFor();
  assert.equal(await page.getByRole("button",{name:"Send test email"}).isDisabled(),true);
  await page.goto(base+"/timetable-rules");await page.getByText("Always enforced",{exact:true}).first().waitFor();
+ await page.getByText("CI Science / CI Elective · same period",{exact:true}).waitFor();
  await page.getByText("6 lectures/day",{exact:true}).first().waitFor();
  await page.getByText("High",{exact:true}).first().waitFor();
  await page.goto(base+"/departments");await page.getByRole("button",{name:"Add Department"}).click();

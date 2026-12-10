@@ -189,6 +189,23 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const storedBreak=await registry.timeSlotService.getTimeSlotById(recess.TimeSlotId);
     assert.equal(storedBreak.SlotType,"Break");assert.equal(storedBreak.IsActive,0);
     await assert.rejects(registry.timetableEntryService.createTimetableEntry({SectionSubjectId:assignment.SectionSubjectId,RoomId:room.RoomId,TimeSlotId:recess.TimeSlotId,AcademicSessionId:session.AcademicSessionId,ClassType:"Regular"}),err=>err.status===409&&/break/i.test(err.message));
+    const elective=await registry.subjectService.createSubject({SubjectCode:"CI-ELECTIVE",SubjectName:"CI Elective",WeeklyHours:1,CreditHours:1,DepartmentId:department.DepartmentId,IsPractical:false,IsActive:true});
+    const electiveTeacher=await registry.teacherService.createTeacher({EmployeeCode:"CI-ELECTIVE-T",FirstName:"Elective",LastName:"Teacher",DepartmentIds:[department.DepartmentId],SubjectIds:[elective.SubjectId],IsActive:true});
+    const electiveRoom=await registry.roomService.createRoom({CampusId:campus.CampusId,RoomNumber:"CI-R2",RoomName:"CI Arrangement",RoomType:"Classroom",Capacity:60,IsLab:false,IsActive:true});
+    await registry.sectionSubjectService.createSectionSubject({SectionId:section.SectionId,SubjectId:elective.SubjectId,TeacherId:electiveTeacher.TeacherId,WeeklyHours:1,IsActive:true});
+    const pairRule=await registry.timetableRuleService.createRule({RuleCode:"PARALLEL_ELECTIVES",RuleName:"CI parallel elective",RuleType:"Feature",ScopeType:"Section",ScopeId:section.SectionId,RuleValue:{subjectIds:[subject.SubjectId,elective.SubjectId]},IsEnabled:true,Priority:5});
+    assert.equal(pairRule.RuleValueObject.subjectIds.length,2);
+    const generatedPair=await registry.timetableGeneratorService.generateTimetable({academicSessionId:session.AcademicSessionId,clearExisting:true,previewOnly:true});
+    assert.equal(generatedPair.isValid,true);
+    assert.equal(generatedPair.entries.length,2);
+    assert.equal(generatedPair.entries[0].TimeSlotId,generatedPair.entries[1].TimeSlotId);
+    assert.notEqual(generatedPair.entries[0].RoomId,generatedPair.entries[1].RoomId);
+    assert.ok(generatedPair.entries.some(row=>row.RoomId===electiveRoom.RoomId));
+    assert.notEqual(generatedPair.entries[0].TeacherId,generatedPair.entries[1].TeacherId);
+    await registry.timetableGeneratorService.generateTimetable({academicSessionId:session.AcademicSessionId,clearExisting:true,previewOnly:false,previewFingerprint:generatedPair.previewFingerprint});
+    const savedPair=await getSchedulingData(session.AcademicSessionId);
+    assert.equal(savedPair.entries.length,2);
+    assert.equal(savedPair.entries[0].TimeSlotId,savedPair.entries[1].TimeSlotId);
     await registry.authService.signOut(logged.token);
     assert.equal(await registry.authService.getSession(logged.token), null);
   } finally {
