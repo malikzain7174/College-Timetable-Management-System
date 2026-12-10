@@ -25,6 +25,12 @@ async function login(page,base,username,secret){
 async function main(){
  await fs.mkdir(out,{recursive:true});
  await registry.authService.provisionAdmin("ci-browser-admin",password,false);
+ await getPgPool().query(`INSERT INTO "TimetableRules" ("RuleCode","RuleName","RuleType","ScopeType","RuleValue","IsEnabled","IsMandatory","Priority")
+  SELECT 'TEACHER_SAME_TIME','Teacher Same Time Conflict','Mandatory','Global','{}',1,1,1
+  WHERE NOT EXISTS (SELECT 1 FROM "TimetableRules" WHERE "RuleCode"='TEACHER_SAME_TIME' AND "ScopeType"='Global')`);
+ await getPgPool().query(`INSERT INTO "TimetableRules" ("RuleCode","RuleName","RuleType","ScopeType","RuleValue","IsEnabled","IsMandatory","Priority")
+  SELECT 'TEACHER_DAILY_MAX','Teacher Daily Maximum Lectures','Maximum','Global','{"maxLectures":6}',1,0,10
+  WHERE NOT EXISTS (SELECT 1 FROM "TimetableRules" WHERE "RuleCode"='TEACHER_DAILY_MAX' AND "ScopeType"='Global')`);
  const {rows:[teacher]}=await getPgPool().query('SELECT "UserId" FROM "Users" WHERE "Username"=$1',["ci-teacher"]);
  if(!teacher)throw Error("Integration fixture teacher account missing.");
  await accounts.changeAccount(teacher.UserId,{IsActive:true,Password:password});
@@ -68,6 +74,8 @@ async function main(){
  await page.getByRole("button",{name:"Save test recipient"}).click();await page.getByText("Test recipient updated.").waitFor();
  assert.equal(await page.getByRole("button",{name:"Send test email"}).isDisabled(),true);
  await page.goto(base+"/timetable-rules");await page.getByText("Always enforced",{exact:true}).first().waitFor();
+ await page.getByText("6 lectures/day",{exact:true}).first().waitFor();
+ await page.getByText("High",{exact:true}).first().waitFor();
  await page.goto(base+"/departments");await page.getByRole("button",{name:"Add Department"}).click();
  await page.getByLabel("Department Name",{exact:true}).fill("Browser QA Department");
  await page.getByLabel("Department Code",{exact:true}).fill("BQA");

@@ -1373,7 +1373,7 @@ function TimetableRules() {
                             <select id="timetablerules-field-7" value={form.Priority} onChange={e=>setForm(previous=>({...previous,Priority:Number(e.target.value)}))}>
                                     {!PRIORITIES.some(([n])=>n===Number(form.Priority))&&<option value={form.Priority}>Current custom precedence</option>}
                                     {PRIORITIES.map(([n,label])=><option key={n} value={n}>{label}</option>)}
-                                </select><small>Higher precedence takes priority when applicable rules overlap.</small>
+                                </select><small>Specific targets override global rules. Within the same scope, higher precedence wins.</small>
 
                         </div>
 
