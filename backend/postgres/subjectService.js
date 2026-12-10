@@ -28,9 +28,13 @@ function createSubjectService(pool = getPgPool()) {
   };
   const updateSubject = async (subjectId, subject) => {
     const result = await pool.query(`
-      UPDATE "Subjects" SET "SubjectCode" = $2, "SubjectName" = $3, "CreditHours" = $4,
+      WITH updated AS (UPDATE "Subjects" SET "SubjectCode" = $2, "SubjectName" = $3, "CreditHours" = $4,
         "WeeklyHours" = $5, "IsPractical" = $6, "IsActive" = $7, "DepartmentId" = $8
-      WHERE "SubjectId" = $1
+      WHERE "SubjectId" = $1 RETURNING "SubjectId","WeeklyHours"),
+      synchronized AS (UPDATE "SectionSubjects" ss SET "WeeklyHours"=u."WeeklyHours"
+        FROM updated u WHERE ss."SubjectId"=u."SubjectId" AND ss."IsActive"=1
+        AND ss."WeeklyHours" IS DISTINCT FROM u."WeeklyHours")
+      SELECT "SubjectId" FROM updated
     `, [id(subjectId), subject.SubjectCode, subject.SubjectName, subject.CreditHours ?? null,
         subject.WeeklyHours, flag(subject.IsPractical), flag(subject.IsActive), department(subject.DepartmentId)]);
     return result.rowCount;

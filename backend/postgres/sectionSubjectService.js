@@ -11,14 +11,14 @@ const select = `
  SELECT ss."SectionSubjectId",ss."SectionId",s."SectionCode",s."SectionName",
     ss."SubjectId",sub."SubjectCode",sub."SubjectName",ss."TeacherId",
     concat(t."FirstName",CASE WHEN t."LastName" IS NULL OR t."LastName"='' THEN '' ELSE ' '||t."LastName" END) AS "TeacherName",
-    ss."WeeklyHours",ss."SharedWithSectionId",
+    CASE WHEN ss."IsActive"=1 THEN sub."WeeklyHours" ELSE ss."WeeklyHours" END AS "WeeklyHours",ss."SharedWithSectionId",
     shared."SectionCode" AS "SharedWithSectionCode",shared."SectionName" AS "SharedWithSectionName",
     ss."IsActive",ss."CreatedAt"
  FROM "SectionSubjects" ss JOIN "Sections" s ON s."SectionId"=ss."SectionId"
  JOIN "Subjects" sub ON sub."SubjectId"=ss."SubjectId"
  JOIN "Teachers" t ON t."TeacherId"=ss."TeacherId"
  LEFT JOIN "Sections" shared ON shared."SectionId"=ss."SharedWithSectionId"`;
-const values = s => [id(s.SectionId),id(s.SubjectId),id(s.TeacherId),Number(s.WeeklyHours),
+const values = s => [id(s.SectionId),id(s.SubjectId),id(s.TeacherId),
   flag(s.IsActive),s.SharedWithSectionId==null?null:id(s.SharedWithSectionId)];
 function createSectionSubjectService(pool = getPgPool()) {
   const getAllSectionSubjects = async () =>
@@ -43,12 +43,12 @@ function createSectionSubjectService(pool = getPgPool()) {
   const createSectionSubject = async data =>
     (await pool.query(`
       INSERT INTO "SectionSubjects" ("SectionId","SubjectId","TeacherId","WeeklyHours","IsActive","SharedWithSectionId")
-      VALUES ($1,$2,$3,$4,$5,$6) RETURNING "SectionSubjectId"
+      VALUES ($1,$2,$3,(SELECT "WeeklyHours" FROM "Subjects" WHERE "SubjectId"=$2),$4,$5) RETURNING "SectionSubjectId"
     `,values(data))).rows[0];
   const updateSectionSubject = async (key,data) =>
     (await pool.query(`
       UPDATE "SectionSubjects" SET "SectionId"=$2,"SubjectId"=$3,
-        "TeacherId"=$4,"WeeklyHours"=$5,"IsActive"=$6,"SharedWithSectionId"=$7
+        "TeacherId"=$4,"WeeklyHours"=(SELECT "WeeklyHours" FROM "Subjects" WHERE "SubjectId"=$3),"IsActive"=$5,"SharedWithSectionId"=$6
       WHERE "SectionSubjectId"=$1
     `,[id(key),...values(data)])).rowCount;
   const deleteSectionSubject = async key =>
