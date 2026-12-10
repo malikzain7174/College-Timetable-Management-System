@@ -1,4 +1,5 @@
 const {isTeachingSlot}=require("./slotTypes");
+const {isParallelPair,pairingProblems}=require("./parallelElectives");
 const { getBestRule, getMatchingRules } = require("./timetableRuleService");
 const { teacherTravelViolation } = require("./teacherTravel");
 
@@ -143,7 +144,7 @@ function lectureProblems(rows, otherEntries, data) {
         if (!overlapping(slot, slotsById.get(other.TimeSlotId))) continue;
         if (other.TeacherId === first.TeacherId) add("Teacher Conflict", "The teacher already has a lesson at this time.");
         if (other.RoomId === first.RoomId) add("Room Conflict", "The room already has a lesson at this time.");
-        if (sections.has(other.SectionId)) add("Section Conflict", "A section already has a lesson at this time.");
+        if (sections.has(other.SectionId) && !rows.every(row=>row.SectionId!==other.SectionId||isParallelPair(row,other,data))) add("Section Conflict", "A section already has a lesson at this time.");
     }
 
     const activeSlots = data.timeSlots.filter(isTeachingSlot);
@@ -166,7 +167,7 @@ function lectureProblems(rows, otherEntries, data) {
 }
 
 function evaluateSchedule(data, entries) {
-    const conflicts = [];
+    const conflicts = pairingProblems(data,entries);
     for (const lecture of groupLectures(entries)) {
         const first = lecture[0];
         const key = lectureKey(first);

@@ -1,4 +1,5 @@
 const {isTeachingSlot}=require("./slotTypes");
+const {parallelElectives}=require("./parallelElectives");
 const { activeAssignments } = require("./schedulingConstraints");
 const { getBestRule } = require("./timetableRuleService");
 
@@ -21,6 +22,9 @@ function scheduleFeasibility(data) {
         subject.required += required;
         subjects.set(key, subject);
     }
+    const parallel=parallelElectives(data);
+    issues.push(...parallel.issues);
+    for(const pair of parallel.pairs)sections.get(pair.sectionId).required-=pair.required;
     for (const section of sections.values()) {
         if (section.required > slots.length) issues.push({
             type: "Section capacity", sectionCode: section.sectionCode,

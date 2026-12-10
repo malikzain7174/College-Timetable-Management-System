@@ -10,6 +10,7 @@ const definitions = {
   TEACHER_CAMPUS_TRAVEL_MINUTES: {type:"MinimumTravel",scopes:["Global","Teacher"],key:"minutes",max:240},
   SUBJECT_MAX_PER_DAY: {type:"Maximum",scopes:["Global","Subject"],key:"maxPerDay"},
   SECTION_BLOCK_PERIOD: {type:"BlockedPeriod",scopes:["Section"],key:"period"},
+  PARALLEL_ELECTIVES: {type:"Feature",scopes:["Section"],pair:true},
   BIO_MATH_PARALLEL: {type:"Feature",scopes:["Global"]}
 };
 const targets = {
@@ -52,7 +53,7 @@ function createTimetableRuleService(pool=getPgPool()) {
     if(data.Description!=null&&(typeof data.Description!=="string"||data.Description.length>500))
       throw new HttpError(400,"Description must be 500 characters or fewer.");
     const value=parseRuleValue(data.RuleValue??(spec.key?null:{}));
-    if(!value||(spec.key
+    if(!value||(spec.pair ? Object.keys(value).length!==1||!Array.isArray(value.subjectIds)||value.subjectIds.length!==2||value.subjectIds.some(n=>!Number.isSafeInteger(n)||n<1)||value.subjectIds[0]===value.subjectIds[1] : spec.key
       ?Object.keys(value).length!==1||!Number.isInteger(value[spec.key])||
         value[spec.key]<1||value[spec.key]>(spec.max||1440)
       :Object.keys(value).length!==0))
@@ -67,6 +68,10 @@ function createTimetableRuleService(pool=getPgPool()) {
       const {rows}=await db.query(`SELECT "${column}" FROM "${table}" WHERE "${column}"=$1`,[scopeId]);
       if(!rows.length)throw new HttpError(400,"The selected rule target does not exist.");
     }
+    if(spec.pair){
+      const {rows}=await db.query(`SELECT ss."SubjectId",ss."TeacherId",s."WeeklyHours" FROM "SectionSubjects" ss JOIN "Subjects" s USING("SubjectId") JOIN "Teachers" t USING("TeacherId") WHERE ss."SectionId"=$1 AND ss."SubjectId"=ANY($2::integer[]) AND ss."IsActive"=1 AND s."IsActive"=1 AND t."IsActive"=1`,[scopeId,value.subjectIds]);
+      if(rows.length!==2||rows[0].SubjectId===rows[1].SubjectId||rows[0].TeacherId===rows[1].TeacherId||rows[0].WeeklyHours!==rows[1].WeeklyHours||rows[0].WeeklyHours<1)throw new HttpError(400,"Choose two active section subjects with different teachers and equal weekly periods.");
+    }
     return {name:data.RuleName.trim(),type:spec.type,code:data.RuleCode,scope:data.ScopeType,
       scopeId,value:JSON.stringify(value),enabled:data.IsEnabled??true,
       priority:positiveId(data.Priority??100,"priority"),
@@ -77,6 +82,10 @@ function createTimetableRuleService(pool=getPgPool()) {
     return lock(async client=>{
       if(key!==undefined)protect(await getRuleById(key,client));
       const input=await validateRule(client,data);
+      if(input.code==="PARALLEL_ELECTIVES"){
+        const {rows}=await client.query(`SELECT 1 FROM "TimetableRules" WHERE "RuleCode"=$1 AND "ScopeType"='Section' AND "ScopeId"=$2 AND ($3::integer IS NULL OR "RuleId"<>$3)`,[input.code,input.scopeId,key??null]);
+        if(rows.length)throw new HttpError(409,"Edit the existing parallel elective pair for this section.");
+      }
       const v=[input.code,input.name,input.type,input.scope,input.scopeId,
         input.value,input.enabled?1:0,input.priority,input.description];
       let result;
