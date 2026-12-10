@@ -46,7 +46,7 @@ async function main(){
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await login(page,base,"ci-browser-admin",password);
  await page.getByRole("heading",{name:"Dashboard",exact:true}).waitFor();
- const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings","/planning"];
+ const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings","/planning","/portal-accounts"];
  for(const route of routes){
    await page.goto(base+route);
    await page.locator(".main-content h1").waitFor();
