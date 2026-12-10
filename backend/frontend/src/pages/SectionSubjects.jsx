@@ -255,7 +255,8 @@ function SectionSubjects() {
                 [name]:
                     type === "checkbox"
                         ? checked
-                        : value
+                        : value,
+                ...(name==="SubjectId"?{WeeklyHours:String(subjects.find(s=>String(s.SubjectId)===String(value))?.WeeklyHours??"")}:{})
             })
         );
     };
@@ -329,7 +330,7 @@ function SectionSubjects() {
 
             WeeklyHours:
                 String(
-                    mapping.WeeklyHours
+                    subjects.find(s=>String(s.SubjectId)===String(mapping.SubjectId))?.WeeklyHours ?? mapping.WeeklyHours
                 ),
 
             SharedWithSectionId:
@@ -918,7 +919,7 @@ function SectionSubjects() {
                             <div className="ss-form-group">
 
                                 <label htmlFor="WeeklyHours">
-                                    Weekly Hours *
+                                    Weekly periods (from Subjects) *
                                 </label>
 
                                 <input
@@ -932,11 +933,11 @@ function SectionSubjects() {
                                     onChange={
                                         handleChange
                                     }
-                                    placeholder="e.g. 4"
-                                    disabled={
-                                        saving
-                                    }
+                                    placeholder="Select a subject first"
+                                    readOnly
+                                    disabled={saving}
                                 />
+                                <small>Inherited from the Subjects module. Edit the subject there to change the weekly lecture target.</small>
 
                             </div>
 

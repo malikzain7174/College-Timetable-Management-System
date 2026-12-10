@@ -268,7 +268,7 @@ function Subjects() {
 
         if (
             formData.WeeklyHours === "" ||
-            Number(formData.WeeklyHours) < 0
+            !Number.isInteger(Number(formData.WeeklyHours)) || Number(formData.WeeklyHours) <= 0
         ) {
 
             notify("Please enter valid Weekly Hours.");
@@ -649,7 +649,7 @@ function Subjects() {
                             <div className="form-group">
 
                                 <label htmlFor="WeeklyHours">
-                                    Weekly Hours
+                                    Weekly periods
                                 </label>
 
                                 <input
@@ -849,7 +849,7 @@ function Subjects() {
                                     </th>
 
                                     <th>
-                                        Weekly Hours
+                                        Weekly periods
                                     </th>
 
                                     <th>

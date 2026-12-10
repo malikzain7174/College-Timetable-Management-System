@@ -15,7 +15,8 @@ const migrations = [
   "006_substitute_duties",
   "007_email_notifications",
   "008_academic_workspace",
-  "009_slot_types"
+  "009_slot_types",
+  "010_master_weekly_periods"
 ];
 const baseTables = [
   "AcademicSessions", "Campuses", "ClassYears", "Departments", "PasswordResetTokens",

@@ -18,7 +18,7 @@ const selectEntries=`
  SELECT te."TimetableEntryId",te."SectionSubjectId",te."TeacherId",te."RoomId",
    te."TimeSlotId",te."AcademicSessionId",te."ClassType",te."Notes",
    te."CreatedAt",te."UpdatedAt",te."IsLocked",ss."SectionId",ss."SubjectId",
-   ss."TeacherId" AS "AssignedTeacherId",ss."WeeklyHours",ss."IsActive" AS "AssignmentIsActive",
+   ss."TeacherId" AS "AssignedTeacherId",sub."WeeklyHours" AS "WeeklyHours",ss."IsActive" AS "AssignmentIsActive",
    s."AcademicSessionId" AS "SectionSessionId",s."CampusId",s."ClassYearId",s."DefaultRoomId",
    s."SectionCode",s."SectionName",s."StudentCount",s."IsActive" AS "SectionIsActive",
    sub."SubjectCode",sub."SubjectName",sub."IsPractical",sub."IsActive" AS "SubjectIsActive",
@@ -67,7 +67,7 @@ function createTimetableData(pool=getPgPool()) {
     `,[key]);
     if(!session)throw new HttpError(404,"Academic session was not found.");
     const {rows:assignments}=await db.query(`
-      SELECT ss."SectionSubjectId",ss."SectionId",ss."SubjectId",ss."TeacherId",ss."WeeklyHours",
+      SELECT ss."SectionSubjectId",ss."SectionId",ss."SubjectId",ss."TeacherId",sub."WeeklyHours" AS "WeeklyHours",
         ss."IsActive" AS "AssignmentIsActive",s."CampusId",s."AcademicSessionId",
         s."ClassYearId",s."DefaultRoomId",s."SectionCode",s."SectionName",
         s."StudentCount",s."IsActive" AS "SectionIsActive",sub."SubjectCode",

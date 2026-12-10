@@ -63,8 +63,18 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     });
     const assignment = await registry.sectionSubjectService.createSectionSubject({
       SectionId: section.SectionId, SubjectId: subject.SubjectId,
-      TeacherId: teacher.TeacherId, WeeklyHours: 1, IsActive: true
+      TeacherId: teacher.TeacherId, WeeklyHours: 7, IsActive: true
     });
+    assert.equal((await registry.sectionSubjectService.getSectionSubjectById(assignment.SectionSubjectId)).WeeklyHours,1);
+    const master=await registry.subjectService.getSubjectById(subject.SubjectId);
+    await registry.subjectService.updateSubject(subject.SubjectId,{...master,WeeklyHours:3});
+    assert.equal((await registry.sectionSubjectService.getSectionSubjectById(assignment.SectionSubjectId)).WeeklyHours,3);
+    const {rows:[stored]}=await db.query('SELECT "WeeklyHours" FROM "SectionSubjects" WHERE "SectionSubjectId"=$1',[assignment.SectionSubjectId]);
+    assert.equal(stored.WeeklyHours,3);
+    assert.equal((await getSchedulingData(session.AcademicSessionId)).assignments[0].WeeklyHours,3);
+    await registry.sectionSubjectService.updateSectionSubject(assignment.SectionSubjectId,{SectionId:section.SectionId,SubjectId:subject.SubjectId,TeacherId:teacher.TeacherId,WeeklyHours:9,IsActive:true});
+    assert.equal((await registry.sectionSubjectService.getSectionSubjectById(assignment.SectionSubjectId)).WeeklyHours,3);
+    await registry.subjectService.updateSubject(subject.SubjectId,{...master,WeeklyHours:1});
     const slot = await registry.timeSlotService.createTimeSlot({
       DayOfWeek: 1, StartTime: "08:00", EndTime: "08:40",
       SlotName: "Period 1", IsActive: true
