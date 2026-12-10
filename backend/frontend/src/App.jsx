@@ -8,6 +8,7 @@ import Subjects from "./pages/Subjects";
 import Teachers from "./pages/Teachers";
 import TeacherAccounts from "./pages/TeacherAccounts";
 import AcademicOperations from "./pages/AcademicOperations";
+import WorkspaceSettings from "./pages/WorkspaceSettings";
 import Departments from "./pages/Departments";
 import Rooms from "./pages/Rooms";
 import TimeSlots from "./pages/TimeSlots";
@@ -33,6 +34,7 @@ const pages = [
     ["/teachers", "Teachers", "👥", Teachers, "Manage faculty and assignments"],
     ["/teacher-accounts", "Teacher Accounts", "🔐", TeacherAccounts, "Manage teacher login access"],
     ["/academic-operations", "Academic Operations", "🗓️", AcademicOperations, "Calendar and substitute planning"],
+    ["/workspace-settings", "Settings", "⚙️", WorkspaceSettings, "Notification testing preferences"],
     ["/rooms", "Rooms", "🚪", Rooms, "Configure classrooms and labs"],
     ["/timeslots", "Time Slots", "🕒", TimeSlots, "Define the teaching periods"],
     ["/sectionsubjects", "Section Subjects", "📋", SectionSubjects, "Assign subjects and teachers to sections"],
@@ -255,7 +257,7 @@ function TeacherNotifications(){
     const [rev,setRev]=useState(0);
     useEffect(()=>{let live=true;Promise.all([api.get(apiUrl("/api/auth/notifications")),api.get(apiUrl("/api/auth/duties"))]).then(([notices,duties])=>{if(live)setData({notices:notices.data.data,duties:duties.data.data});}).catch(()=>{if(live)setError("Unable to load notices and duties.");});return()=>{live=false;};},[rev]);
     return <section className="panel" style={{marginTop:24}}><div className="panel-header"><h2>Schedule updates and substitute duties</h2><button type="button" onClick={()=>{setError("");setRev(n=>n+1);}}>Refresh</button></div>
-      {error?<p role="alert">{error}</p>:!data?<p role="status">Loading updates…</p>:<>{data.notices.map(n=><p key={n.VersionId}><strong>Published timetable</strong> · {n.SessionName} · Version #{n.VersionId}</p>)}
+      {error?<p role="alert">{error}</p>:!data?<p role="status">Loading updates…</p>:<>{data.notices.map(n=><p key={n.VersionId}><strong>Published timetable</strong> · {n.SessionName} · {n.Label || "Published update"}</p>)}
       {data.duties.map(d=><p key={d.DutyId}><strong>{d.DutyDate} · {d.StartTime.slice(0,5)} · {d.SubjectName}</strong> · {d.SectionCodes} · Substitute: {d.SubstituteTeacherName}</p>)}
       {!data.notices.length&&!data.duties.length&&<p>No published updates or assigned substitute duties.</p>}</>}
     </section>;
@@ -341,7 +343,7 @@ function Workspace({ user, onSignOut }) {
                 <div className="logo"><h2>College</h2><span>Timetable System</span></div>
                 <nav aria-label="Main navigation">
                     <NavLink to="/" end className={linkClass} onClick={closeMenu}>{admin ? "🏠 Dashboard" : "📅 My Timetable"}</NavLink>
-                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules"]],["Operations",["/academic-operations","/teacher-accounts"]]].map(([group,paths])=>
+                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules"]],["Operations",["/academic-operations","/teacher-accounts","/workspace-settings"]]].map(([group,paths])=>
                        <div className="nav-group" key={group}><span className="nav-group-label">{group}</span>{paths.map(path=>{
                          const [,label,icon]=pages.find(item=>item[0]===path);
                          return <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>;

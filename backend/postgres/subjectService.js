@@ -3,7 +3,9 @@
 const { getPgPool } = require("./client");
 
 // Keep SQL Server-compatible response field casing for existing React components.
-const columns = '"SubjectId", "SubjectCode", "SubjectName", "CreditHours", "WeeklyHours", "IsPractical", "IsActive", "CreatedAt"';
+const columns = 's."SubjectId", s."SubjectCode", s."SubjectName", s."DepartmentId", d."DepartmentName", s."CreditHours", s."WeeklyHours", s."IsPractical", s."IsActive", s."CreatedAt"';
+const from = ' FROM "Subjects" s LEFT JOIN "Departments" d ON d."DepartmentId"=s."DepartmentId"';
+const department = value => value == null || value === "" ? null : id(value);
 const flag = value => value ? 1 : 0;
 const id = value => {
   const number = Number(value);
@@ -13,24 +15,24 @@ const id = value => {
 
 function createSubjectService(pool = getPgPool()) {
   const getAllSubjects = async () =>
-    (await pool.query(`SELECT ${columns} FROM "Subjects" ORDER BY "SubjectName", "SubjectCode"`)).rows;
+    (await pool.query(`SELECT ${columns} ${from} ORDER BY s."SubjectName", s."SubjectCode"`)).rows;
   const getSubjectById = async subjectId =>
-    (await pool.query(`SELECT ${columns} FROM "Subjects" WHERE "SubjectId" = $1`, [id(subjectId)])).rows[0];
+    (await pool.query(`SELECT ${columns} ${from} WHERE s."SubjectId" = $1`, [id(subjectId)])).rows[0];
   const createSubject = async subject => {
     const { rows: [created] } = await pool.query(`
-      INSERT INTO "Subjects" ("SubjectCode", "SubjectName", "CreditHours", "WeeklyHours", "IsPractical", "IsActive")
-      VALUES ($1, $2, $3, $4, $5, $6) RETURNING "SubjectId"
+      INSERT INTO "Subjects" ("SubjectCode", "SubjectName", "CreditHours", "WeeklyHours", "IsPractical", "IsActive", "DepartmentId")
+      VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING "SubjectId"
     `, [subject.SubjectCode, subject.SubjectName, subject.CreditHours ?? null,
-        subject.WeeklyHours, flag(subject.IsPractical), flag(subject.IsActive)]);
+        subject.WeeklyHours, flag(subject.IsPractical), flag(subject.IsActive), department(subject.DepartmentId)]);
     return created;
   };
   const updateSubject = async (subjectId, subject) => {
     const result = await pool.query(`
       UPDATE "Subjects" SET "SubjectCode" = $2, "SubjectName" = $3, "CreditHours" = $4,
-        "WeeklyHours" = $5, "IsPractical" = $6, "IsActive" = $7
+        "WeeklyHours" = $5, "IsPractical" = $6, "IsActive" = $7, "DepartmentId" = $8
       WHERE "SubjectId" = $1
     `, [id(subjectId), subject.SubjectCode, subject.SubjectName, subject.CreditHours ?? null,
-        subject.WeeklyHours, flag(subject.IsPractical), flag(subject.IsActive)]);
+        subject.WeeklyHours, flag(subject.IsPractical), flag(subject.IsActive), department(subject.DepartmentId)]);
     return result.rowCount;
   };
   const deleteSubject = async subjectId =>

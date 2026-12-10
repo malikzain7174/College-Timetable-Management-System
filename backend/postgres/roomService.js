@@ -1,7 +1,6 @@
 "use strict";
 
 const { getPgPool } = require("./client");
-const columns = '"RoomId", "CampusId", "RoomNumber", "RoomName", "RoomType", "Capacity", "BuildingName", "FloorNumber", "IsLab", "IsActive", "CreatedAt"';
 const flag = value => value ? 1 : 0;
 const id = value => {
   const number = Number(value);
@@ -15,9 +14,9 @@ function values(room) {
 }
 
 function createRoomService(pool = getPgPool()) {
-  const getAllRooms = async () => (await pool.query(`SELECT ${columns} FROM "Rooms" ORDER BY "RoomId"`)).rows;
+  const getAllRooms = async () => (await pool.query(`SELECT r.*, c."CampusName" FROM "Rooms" r LEFT JOIN "Campuses" c ON c."CampusId"=r."CampusId" ORDER BY r."RoomId"`)).rows;
   const getRoomById = async roomId =>
-    (await pool.query(`SELECT ${columns} FROM "Rooms" WHERE "RoomId" = $1`, [id(roomId)])).rows[0];
+    (await pool.query(`SELECT r.*, c."CampusName" FROM "Rooms" r LEFT JOIN "Campuses" c ON c."CampusId"=r."CampusId" WHERE r."RoomId" = $1`, [id(roomId)])).rows[0];
   const getRoomByNumber = async (campusId, roomNumber, excludeRoomId = null) => {
     const params = [id(campusId), roomNumber];
     let condition = "";

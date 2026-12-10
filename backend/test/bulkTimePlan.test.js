@@ -1,0 +1,5 @@
+const {test}=require("node:test");const assert=require("node:assert/strict");const {buildBulkTimePlan}=require("../services/bulkTimePlan");
+const slots=[{TimeSlotId:1,DayOfWeek:1,SlotName:"Period 1",StartTime:"08:00:00",EndTime:"08:45:00"},{TimeSlotId:2,DayOfWeek:1,SlotName:"Break",StartTime:"08:45:00",EndTime:"09:00:00"},{TimeSlotId:3,DayOfWeek:1,SlotName:"Period 2",StartTime:"09:00:00",EndTime:"09:45:00"},{TimeSlotId:4,DayOfWeek:5,SlotName:"Period 1",StartTime:"08:00:00",EndTime:"08:35:00"}];
+const body={days:[1],start:"09:00",periodMinutes:45,breakMinutes:20,lastMinutes:30};
+test("bulk timing preserves slot identities and the existing break position",()=>{const plan=buildBulkTimePlan(slots,body);assert.deepEqual(plan.map(r=>r.TimeSlotId),[1,2,3]);assert.deepEqual(plan.map(r=>[r.StartTime,r.EndTime]),[["09:00:00","09:45:00"],["09:45:00","10:05:00"],["10:05:00","10:35:00"]]);});
+test("bulk timing rejects invalid dates and overnight patterns",()=>{assert.throws(()=>buildBulkTimePlan(slots,{...body,days:[7]}));assert.throws(()=>buildBulkTimePlan(slots,{...body,start:"23:50"}));assert.throws(()=>buildBulkTimePlan(slots,{...body,periodMinutes:0}));});

@@ -288,6 +288,9 @@ const getRuleObject = rule => {
 };
 
 
+const PRIORITIES=[[1,"Critical"],[5,"Very high"],[10,"High"],[20,"Normal"],[50,"Lower"]];
+const priorityLabel=value=>PRIORITIES.find(([n])=>n===Number(value))?.[1] || (Number(value)<5?"Critical":Number(value)<10?"Very high":Number(value)<20?"High":Number(value)<50?"Normal":"Lower");
+const DAY_NAMES=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 function TimetableRules() {
 
     const [
@@ -825,7 +828,7 @@ function TimetableRules() {
 
                 return teacher
                     ? `${teacher.FirstName || ""} ${teacher.LastName || ""}`.trim()
-                    : `Teacher ${rule.ScopeId}`;
+                    : "Teacher unavailable";
             }
 
 
@@ -849,7 +852,7 @@ function TimetableRules() {
                 return (
                     subject
                         ?.SubjectName ||
-                    `Subject ${rule.ScopeId}`
+                    "Subject unavailable"
                 );
             }
 
@@ -876,13 +879,13 @@ function TimetableRules() {
                         ?.SectionCode ||
                     section
                         ?.SectionName ||
-                    `Section ${rule.ScopeId}`
+                    "Section unavailable"
                 );
             }
 
 
             return (
-                `${rule.ScopeType} ${rule.ScopeId}`
+                "Target unavailable"
             );
         };
 
@@ -924,7 +927,7 @@ function TimetableRules() {
                 case "TEACHER_BLOCK_DAY":
 
                     return (
-                        `Day ${value.dayOfWeek ?? "-"}`
+                        DAY_NAMES[value.dayOfWeek] || "Day not set"
                     );
 
 
@@ -945,15 +948,13 @@ function TimetableRules() {
 
                 case "BIO_MATH_PARALLEL":
 
-                    return "Feature toggle";
+                    return rule.IsEnabled ? "Enabled" : "Disabled";
 
 
+                case "TEACHER_CAMPUS_TRAVEL_MINUTES":
+                    return `${value.minutes ?? "Not set"} minutes between campuses`;
                 default:
-
-                    return (
-                        rule.RuleValue ||
-                        "-"
-                    );
+                    return rule.IsMandatory ? "Always enforced" : "Configured rule";
             }
         };
 
@@ -1369,24 +1370,10 @@ function TimetableRules() {
                                 Priority
                             </label>
 
-                            <input id="timetablerules-field-7"
-                                type="number"
-                                min="1"
-                                value={
-                                    form.Priority
-                                }
-                                onChange={
-                                    event =>
-                                        setForm(
-                                            previous => ({
-                                                ...previous,
-
-                                                Priority:
-                                                    event.target.value
-                                            })
-                                        )
-                                }
-                            />
+                            <select id="timetablerules-field-7" value={form.Priority} onChange={e=>setForm(previous=>({...previous,Priority:Number(e.target.value)}))}>
+                                    {!PRIORITIES.some(([n])=>n===Number(form.Priority))&&<option value={form.Priority}>Current custom precedence</option>}
+                                    {PRIORITIES.map(([n,label])=><option key={n} value={n}>{label}</option>)}
+                                </select><small>Specific targets override global rules. Within the same scope, higher precedence wins.</small>
 
                         </div>
 
@@ -1520,6 +1507,8 @@ function TimetableRules() {
 
                                                 <button
                                                     type="button"
+                                                    aria-label={rule.RuleName+" "+(rule.IsEnabled?"enabled":"disabled")}
+                                                    aria-pressed={Boolean(rule.IsEnabled)}
                                                     className={
                                                         rule.IsEnabled
                                                             ? "tr-toggle on"
@@ -1541,7 +1530,7 @@ function TimetableRules() {
                                                 </button>
 
 
-                                                {rule.IsMandatory && (
+                                                {Boolean(rule.IsMandatory) && (
 
                                                     <small className="tr-lock">
                                                         🔒 Mandatory
@@ -1596,7 +1585,7 @@ function TimetableRules() {
 
 
                                             <td>
-                                                {rule.Priority}
+                                                <span className="readable-priority">{rule.IsMandatory?"Mandatory":priorityLabel(rule.Priority)}</span>
                                             </td>
 
 

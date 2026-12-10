@@ -1174,7 +1174,7 @@ function TeachingGroups() {
                             <thead>
 
                                 <tr>
-                                    <th>ID</th>
+                                    
                                     <th>Group Name</th>
                                     <th>Campus</th>
                                     <th>Session</th>
@@ -1212,11 +1212,7 @@ function TeachingGroups() {
                                                 }
                                             >
 
-                                                <td>
-                                                    {
-                                                        group.TeachingGroupId
-                                                    }
-                                                </td>
+                                                
 
 
                                                 <td>
@@ -1228,25 +1224,13 @@ function TeachingGroups() {
                                                 </td>
 
 
-                                                <td>
-                                                    {
-                                                        group.CampusId
-                                                    }
-                                                </td>
+                                                <td>{group.CampusName || sections.find(s=>Number(s.CampusId)===Number(group.CampusId))?.CampusName || "Not available"}</td>
 
 
-                                                <td>
-                                                    {
-                                                        group.AcademicSessionId
-                                                    }
-                                                </td>
+                                                <td>{group.SessionName || sections.find(s=>Number(s.AcademicSessionId)===Number(group.AcademicSessionId))?.SessionName || "Not available"}</td>
 
 
-                                                <td>
-                                                    {
-                                                        group.ClassYearId
-                                                    }
-                                                </td>
+                                                <td>{group.YearName || sections.find(s=>Number(s.ClassYearId)===Number(group.ClassYearId))?.YearName || "Not available"}</td>
 
 
                                                 <td>

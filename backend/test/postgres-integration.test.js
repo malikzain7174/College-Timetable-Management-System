@@ -43,12 +43,14 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     });
     const subject = await registry.subjectService.createSubject({
       SubjectCode: "CI101", SubjectName: "CI Science", WeeklyHours: 1,
-      CreditHours: 1, IsPractical: false, IsActive: true
+      DepartmentId: department.DepartmentId, CreditHours: 1, IsPractical: false, IsActive: true
     });
     const room = await registry.roomService.createRoom({
       CampusId: campus.CampusId, RoomNumber: "CI-R1", RoomName: "CI Hall",
       RoomType: "Classroom", Capacity: 60, IsLab: false, IsActive: true
     });
+    assert.equal((await registry.subjectService.getSubjectById(subject.SubjectId)).DepartmentName,"CI Computing");
+    assert.equal((await registry.roomService.getRoomById(room.RoomId)).CampusName,"CI Campus");
     const teacher = await registry.teacherService.createTeacher({
       EmployeeCode: "CI-T1", FirstName: "Test", LastName: "Teacher",
       DepartmentIds: [department.DepartmentId], SubjectIds: [subject.SubjectId],
@@ -72,6 +74,17 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const data = await getSchedulingData(session.AcademicSessionId);
     assert.equal(data.assignments.length, 1);
     assert.equal(data.timeSlots.length, 1);
+    const {bulkTime}=require("../postgres/bulkTimeService");
+    const timing={days:[1],start:"08:00",periodMinutes:40,breakMinutes:30,lastMinutes:40};
+    const timingPreview=await bulkTime(timing);
+    assert.equal(timingPreview.changedCount,0);
+    const revised=await bulkTime({...timing,start:"08:10"});
+    assert.equal(revised.changedCount,1);
+    await assert.rejects(bulkTime({...timing,start:"08:10",fingerprint:"stale"},true),err=>err.status===409);
+    await bulkTime({...timing,start:"08:10",fingerprint:revised.fingerprint},true);
+    assert.equal((await registry.timeSlotService.getTimeSlotById(slot.TimeSlotId)).StartTime,"08:10:00");
+    const revert=await bulkTime(timing);
+    await bulkTime({...timing,fingerprint:revert.fingerprint},true);
     const saved = await registry.timetableEntryService.createTimetableEntry({
       SectionSubjectId: assignment.SectionSubjectId,
       RoomId: room.RoomId, TimeSlotId: slot.TimeSlotId,
@@ -80,6 +93,10 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.equal(saved.affectedRows, 1);
     assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 1);
     await registry.timetableEntryService.setLectureLock(saved.data.TimetableEntryId,true);
+    const blocked=await bulkTime({...timing,start:"08:20"});
+    assert.equal(blocked.canApply,false);
+    await assert.rejects(bulkTime({...timing,start:"08:20",fingerprint:blocked.fingerprint},true),err=>err.status===409);
+    assert.equal((await registry.timeSlotService.getTimeSlotById(slot.TimeSlotId)).StartTime,"08:00:00");
     assert.equal((await registry.timetableEntryService.getTimetableEntryById(saved.data.TimetableEntryId)).IsLocked,true);
     await assert.rejects(registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId),err=>err.status===409);
     await assert.rejects(registry.timetableEntryService.deleteTimetableEntry(saved.data.TimetableEntryId),err=>err.status===409);

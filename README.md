@@ -115,3 +115,6 @@ The Timetable page exports real `.xlsx` files (styled headers, frozen first row,
 
 ### UI quality assurance
 The PostgreSQL CI workflow exercises authenticated admin routes at desktop and mobile widths, department creation, lesson lock/unlock, real XLSX/PDF downloads, mobile navigation and teacher access against the disposable test database. Test screenshots and reports contain test fixtures only. Legacy alert messages use dismissible notifications and standalone labels are associated with their form controls.
+
+### Academic workspace usability
+Subject and room APIs return department and campus display names. Teacher assignments use compact searchable selectors. Bulk time updates preserve existing slot IDs and the break position; choose regular days or Friday independently, preview, then apply atomically. Locked lectures, active substitute duties and newly introduced scheduling conflicts block unsafe changes. Prior timings are saved in TimeSlotRevisions. Published snapshots retain their saved times. The Timetable list is paginated; export includes all session records. Workspace Settings stores an editable test recipient separately from teacher emails; sending requires a verified provider sender and API key. Migration 008 is additive.

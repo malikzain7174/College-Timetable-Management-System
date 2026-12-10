@@ -25,6 +25,12 @@ async function login(page,base,username,secret){
 async function main(){
  await fs.mkdir(out,{recursive:true});
  await registry.authService.provisionAdmin("ci-browser-admin",password,false);
+ await getPgPool().query(`INSERT INTO "TimetableRules" ("RuleCode","RuleName","RuleType","ScopeType","RuleValue","IsEnabled","IsMandatory","Priority")
+  SELECT 'TEACHER_SAME_TIME','Teacher Same Time Conflict','Mandatory','Global','{}',1,1,1
+  WHERE NOT EXISTS (SELECT 1 FROM "TimetableRules" WHERE "RuleCode"='TEACHER_SAME_TIME' AND "ScopeType"='Global')`);
+ await getPgPool().query(`INSERT INTO "TimetableRules" ("RuleCode","RuleName","RuleType","ScopeType","RuleValue","IsEnabled","IsMandatory","Priority")
+  SELECT 'TEACHER_DAILY_MAX','Teacher Daily Maximum Lectures','Maximum','Global','{"maxLectures":6}',1,0,10
+  WHERE NOT EXISTS (SELECT 1 FROM "TimetableRules" WHERE "RuleCode"='TEACHER_DAILY_MAX' AND "ScopeType"='Global')`);
  const {rows:[teacher]}=await getPgPool().query('SELECT "UserId" FROM "Users" WHERE "Username"=$1',["ci-teacher"]);
  if(!teacher)throw Error("Integration fixture teacher account missing.");
  await accounts.changeAccount(teacher.UserId,{IsActive:true,Password:password});
@@ -40,7 +46,7 @@ async function main(){
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await login(page,base,"ci-browser-admin",password);
  await page.getByRole("heading",{name:"Dashboard",exact:true}).waitFor();
- const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts"];
+ const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings"];
  for(const route of routes){
    await page.goto(base+route);
    await page.locator(".main-content h1").waitFor();
@@ -49,6 +55,27 @@ async function main(){
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    assert.equal(overflow,false,"Desktop viewport overflow at "+route);
  }
+ await page.goto(base+"/subjects");
+ await page.getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
+ assert.equal(await page.getByRole("columnheader",{name:"ID",exact:true}).count(),0);
+ await page.goto(base+"/rooms");await page.getByRole("cell",{name:"CI Campus",exact:true}).waitFor();
+ await page.goto(base+"/teachers");await page.getByRole("button",{name:"Add Teacher",exact:false}).click();
+ const pick=page.getByRole("button",{name:/Choose departments/i});
+ await pick.click();await page.getByRole("searchbox",{name:"Search Departments"}).fill("CI Computing");
+ await page.locator(".teacher-picker-options").first().getByRole("checkbox",{name:/CI Computing/}).check();
+ await page.getByRole("button",{name:"Remove CI Computing"}).waitFor();
+ await page.screenshot({path:path.join(out,"teacher-form.png"),fullPage:true});
+ await page.goto(base+"/timeslots");await page.getByRole("button",{name:"Quick Schedule Builder",exact:true}).click();
+ await page.getByLabel("First period starts").fill("08:10");await page.getByLabel("Last period (minutes)").fill("40");
+ await page.getByRole("button",{name:"Preview new timings"}).click();
+ await page.getByRole("heading",{name:/Preview ·/}).waitFor();
+ await page.screenshot({path:path.join(out,"bulk-timing.png"),fullPage:true});
+ await page.goto(base+"/workspace-settings");await page.getByLabel("Test recipient email").fill("qa@example.invalid");
+ await page.getByRole("button",{name:"Save test recipient"}).click();await page.getByText("Test recipient updated.").waitFor();
+ assert.equal(await page.getByRole("button",{name:"Send test email"}).isDisabled(),true);
+ await page.goto(base+"/timetable-rules");await page.getByText("Always enforced",{exact:true}).first().waitFor();
+ await page.getByText("6 lectures/day",{exact:true}).first().waitFor();
+ await page.getByText("High",{exact:true}).first().waitFor();
  await page.goto(base+"/departments");await page.getByRole("button",{name:"Add Department"}).click();
  await page.getByLabel("Department Name",{exact:true}).fill("Browser QA Department");
  await page.getByLabel("Department Code",{exact:true}).fill("BQA");
@@ -63,6 +90,7 @@ async function main(){
  await page.locator(".section-form-card").waitFor();
  await page.screenshot({path:path.join(out,"sections-desktop.png"),fullPage:true});
  await page.goto(base+"/timetable");
+ await page.locator(".tt-export-details summary").click();
  await page.getByRole("button",{name:"Export Excel",exact:true}).waitFor();
  const session=await registry.timetableEntryService.getAllTimetableEntries();
  assert.ok(session.length>0,"Integration fixture should contain a timetable.");
@@ -100,6 +128,7 @@ async function main(){
  await teacherPage.getByRole("heading",{name:"My Timetable",exact:true}).waitFor();
  await teacherPage.getByRole("heading",{name:"Schedule updates and substitute duties"}).waitFor();
  assert.equal(await teacherPage.getByRole("link",{name:"Teacher Accounts",exact:true}).count(),0);
+ assert.equal(await teacherPage.getByRole("link",{name:"Settings",exact:true}).count(),0);
  await teacherPage.screenshot({path:path.join(out,"teacher-portal.png"),fullPage:true});
  await teacherContext.close();
  assert.deepEqual(errors,[]);

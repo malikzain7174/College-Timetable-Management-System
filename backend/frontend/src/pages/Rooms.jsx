@@ -567,9 +567,7 @@ function Rooms() {
 
             return (
 
-                String(
-                    room.CampusId ?? ""
-                ).includes(searchText)
+                String(room.CampusName || campuses.find(c=>Number(c.CampusId)===Number(room.CampusId))?.CampusName || "").toLowerCase().includes(searchText)
 
                 ||
 
@@ -1037,7 +1035,7 @@ function Rooms() {
                             <thead>
 
                                 <tr>
-                                    <th>ID</th>
+                                    
                                     <th>Campus</th>
                                     <th>Room No.</th>
                                     <th>Room Name</th>
@@ -1064,17 +1062,9 @@ function Rooms() {
                                             }
                                         >
 
-                                            <td>
-                                                {
-                                                    room.RoomId
-                                                }
-                                            </td>
+                                            
 
-                                            <td>
-                                                {
-                                                    room.CampusId
-                                                }
-                                            </td>
+                                            <td>{room.CampusName || campuses.find(c=>Number(c.CampusId)===Number(room.CampusId))?.CampusName || "Campus unavailable"}</td>
 
                                             <td>
                                                 <strong>

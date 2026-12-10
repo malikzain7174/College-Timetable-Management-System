@@ -12,10 +12,13 @@ function createTeachingGroupService(pool=getPgPool()) {
   const withTeachingGroupLock=fn=>withPgAdvisoryLock("timetable:teaching-groups",fn,pool);
   const getAllTeachingGroups=async()=>(await pool.query(`
     SELECT tg."TeachingGroupId",tg."GroupName",tg."CampusId",tg."AcademicSessionId",
-      tg."ClassYearId",tg."IsActive",count(tgs."TeachingGroupSectionId")::integer AS "SectionCount"
+      tg."ClassYearId",tg."IsActive",c."CampusName",a."SessionName",cy."YearName",count(tgs."TeachingGroupSectionId")::integer AS "SectionCount"
     FROM "TeachingGroups" tg LEFT JOIN "TeachingGroupSections" tgs
       ON tgs."TeachingGroupId"=tg."TeachingGroupId"
-    GROUP BY tg."TeachingGroupId" ORDER BY tg."TeachingGroupId"
+    LEFT JOIN "Campuses" c ON c."CampusId"=tg."CampusId"
+    LEFT JOIN "AcademicSessions" a ON a."AcademicSessionId"=tg."AcademicSessionId"
+    LEFT JOIN "ClassYears" cy ON cy."ClassYearId"=tg."ClassYearId"
+    GROUP BY tg."TeachingGroupId",c."CampusName",a."SessionName",cy."YearName" ORDER BY tg."TeachingGroupId"
   `)).rows;
   const getTeachingGroupById=async key=>(await pool.query(`
     SELECT "TeachingGroupId","GroupName","CampusId","AcademicSessionId","ClassYearId","IsActive"
