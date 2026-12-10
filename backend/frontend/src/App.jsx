@@ -8,6 +8,7 @@ import Subjects from "./pages/Subjects";
 import Teachers from "./pages/Teachers";
 import TeacherAccounts from "./pages/TeacherAccounts";
 import AcademicOperations from "./pages/AcademicOperations";
+import PlanningCenter from "./pages/PlanningCenter";
 import WorkspaceSettings from "./pages/WorkspaceSettings";
 import Departments from "./pages/Departments";
 import Rooms from "./pages/Rooms";
@@ -41,7 +42,8 @@ const pages = [
     ["/teaching-groups", "Teaching Groups", "🔗", TeachingGroups, "Group sections for shared lessons"],
     ["/timetable", "Timetable", "📅", Timetable, "Preview, save and print timetables"],
     ["/conflicts", "Conflicts", "⚠️", Conflicts, "Check timetable conflicts and coverage"],
-    ["/timetable-rules", "Timetable Rules", "⚙️", TimetableRules, "Set scheduling constraints"]
+    ["/timetable-rules", "Timetable Rules", "⚙️", TimetableRules, "Set scheduling constraints"],
+    ["/planning", "Planning Center", "📊", PlanningCenter, "Teacher availability and schedule quality"]
 ];
 
 function SignIn({ onSignIn }) {
@@ -343,7 +345,7 @@ function Workspace({ user, onSignOut }) {
                 <div className="logo"><h2>College</h2><span>Timetable System</span></div>
                 <nav aria-label="Main navigation">
                     <NavLink to="/" end className={linkClass} onClick={closeMenu}>{admin ? "🏠 Dashboard" : "📅 My Timetable"}</NavLink>
-                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules"]],["Operations",["/academic-operations","/teacher-accounts","/workspace-settings"]]].map(([group,paths])=>
+                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules","/planning"]],["Operations",["/academic-operations","/teacher-accounts","/workspace-settings"]]].map(([group,paths])=>
                        <div className="nav-group" key={group}><span className="nav-group-label">{group}</span>{paths.map(path=>{
                          const [,label,icon]=pages.find(item=>item[0]===path);
                          return <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>;
