@@ -65,6 +65,7 @@ app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api", requireSession, requireAdmin);
 app.use("/api/teachers", require("./routes/teacherRoutes"));
 app.use("/api/teacher-accounts", require("./routes/teacherAccountRoutes"));
+app.use("/api/workspace-settings", require("./routes/workspaceSettingsRoutes"));
 app.use("/api/academic-operations", require("./routes/academicOperationsRoutes"));
 app.use("/api/subjects", require("./routes/subjectRoutes"));
 app.use("/api/sections", require("./routes/sectionRoutes"));

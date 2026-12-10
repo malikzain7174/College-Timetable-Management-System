@@ -157,6 +157,7 @@ function Timetable() {
   const [viewMode, setViewMode] = useState("list");
 
   const [search, setSearch] = useState("");
+  const [listPage,setListPage]=useState(1);
 
   const [dayFilter, setDayFilter] = useState("");
 
@@ -551,7 +552,7 @@ function Timetable() {
 
         sessionSections
 
-          .map((s) => s.CampusName || (s.CampusId ? `Campus ${s.CampusId}` : ""))
+          .map((s) => s.CampusName || (s.CampusId ? "Campus unavailable" : ""))
 
           .filter(Boolean)
 
@@ -593,7 +594,7 @@ function Timetable() {
 
       const campus =
 
-        section.CampusName || (section.CampusId ? `Campus ${section.CampusId}` : "");
+        section.CampusName || (section.CampusId ? "Campus unavailable" : "");
 
       const year =
 
@@ -649,7 +650,7 @@ function Timetable() {
 
       const campus =
 
-        section.CampusName || (section.CampusId ? `Campus ${section.CampusId}` : "Campus");
+        section.CampusName || (section.CampusId ? "Campus unavailable" : "Campus");
 
       const year =
 
@@ -773,7 +774,7 @@ function Timetable() {
 
           teacherId,
 
-          teacherName: entry.TeacherName || `Teacher ${teacherId}`,
+          teacherName: entry.TeacherName || "Teacher unavailable",
 
           subjectLabels: new Set(),
 
@@ -929,7 +930,7 @@ function Timetable() {
 
           .sections.add(
 
-            entry.SectionCode || entry.SectionName || `Section ${entry.SectionId}`
+            entry.SectionCode || entry.SectionName || "Section unavailable"
 
           );
 
@@ -1363,14 +1364,14 @@ function Timetable() {
   const restoreVersion = async () => {
     if (!selectedVersionId || !selectedSession || busy) return;
     if (!window.confirm(
-      `Replace the working timetable for ${sessionName} with version #${selectedVersionId}? Current unsaved changes will be lost.`
+      `Replace the working timetable for ${sessionName} with the selected snapshot? Current unsaved changes will be lost.`
     )) return;
     try {
       setVersionBusy(true);
       setVersionError("");
       await restoreTimetableVersion(Number(selectedSession), Number(selectedVersionId));
       setPreview(null);
-      setNotice(`Version #${selectedVersionId} restored. Published versions remain unchanged.`);
+      setNotice(`Snapshot restored. Published versions remain unchanged.`);
       refreshTimetable();
       setVersionRevision(value => value + 1);
     } catch (error) {
@@ -1893,6 +1894,10 @@ const handleDrop = async (
     });
 
   }, [entries, search, dayFilter]);
+  const pageSize=25;
+  const pageCount=Math.max(1,Math.ceil(filteredEntries.length/pageSize));
+  const currentPage=Math.min(listPage,pageCount);
+  const visibleEntries=filteredEntries.slice((currentPage-1)*pageSize,currentPage*pageSize);
 
 
 
@@ -2044,7 +2049,7 @@ const handleDrop = async (
             Export CSV
           </button>
 
-          <div className="report-export-control">
+          <details className="tt-export-details" open><summary>Download reports</summary><div className="report-export-control">
             <label htmlFor="report-group">Report order</label>
             <select id="report-group" value={reportGroup} onChange={e=>setReportGroup(e.target.value)} disabled={exporting}>
               <option value="SectionCode">Class-wise</option><option value="TeacherName">Teacher-wise</option>
@@ -2053,6 +2058,7 @@ const handleDrop = async (
             <button type="button" className="tt-soft-btn" onClick={()=>exportFormattedReport("xlsx")} disabled={!entries.length||exporting||busy}>Export Excel</button>
             <button type="button" className="tt-soft-btn" onClick={()=>exportFormattedReport("pdf")} disabled={!entries.length||exporting||busy}>{exporting?"Preparing…":"Export PDF"}</button>
           </div>
+          </details>
           <button type="button" className="tt-add-btn" onClick={handleAdd} disabled={!selectedSession || busy || loading || !!baseError}>
 
             + Manual Entry
@@ -2111,7 +2117,7 @@ const handleDrop = async (
 
             <span className="tt-card-kicker">Generator</span>
 
-            <h2>Build Session Timetable</h2>
+            <h2>1. Choose session and generation mode</h2><p>Preview changes first. Nothing is saved until you confirm the preview.</p>
 
           </div>
 
@@ -2155,22 +2161,7 @@ const handleDrop = async (
 
 
 
-          <label className="tt-checkbox">
-
-            <input
-
-              type="checkbox"
-
-              checked={clearExisting}
-
-              disabled={busy || !selectedSession}
-              onChange={(event) => { setClearExisting(event.target.checked); setPreview(null); }}
-
-            />
-
-            <span>Regenerate unlocked lectures (preserve locked lessons)</span>
-
-          </label>
+          <div className="tt-field tt-generation-mode"><label htmlFor="tt-generation-mode">Generation mode</label><select id="tt-generation-mode" value={clearExisting?"replace":"fill"} disabled={busy||!selectedSession} onChange={e=>{setClearExisting(e.target.value==="replace");setPreview(null);}}><option value="fill">Fill missing lectures (recommended)</option><option value="replace">Rebuild unlocked lectures</option></select><small>{clearExisting?"Locked lectures stay in place; other lessons may move.":"Keep the current timetable and schedule missing lectures only."}</small></div>
 
 
 
@@ -2192,21 +2183,7 @@ const handleDrop = async (
 
 
 
-          <button
 
-            type="button"
-
-            className="tt-delete-all-btn"
-
-            onClick={handleDeleteAll}
-
-            disabled={busy || entries.length === 0 || entries.some(row=>row.IsLocked)}
-
-          >
-
-            {entries.some(row=>row.IsLocked)?"Unlock lessons to clear":"Clear Timetable"}
-
-          </button>
 
         </div>
 
@@ -2216,7 +2193,7 @@ const handleDrop = async (
 
 
 
-      <section className="tt-generator-card" aria-label="Timetable versions">
+      <details className="tt-generator-card tt-advanced" aria-label="Timetable versions"><summary>3. Publishing, backups and advanced actions</summary>
         <div className="tt-generator-top">
           <div>
             <span className="tt-card-kicker">Version Control</span>
@@ -2225,7 +2202,7 @@ const handleDrop = async (
           </div>
           <span className="tt-ready-pill">
             {versions.find(item => item.Status === "Published")
-              ? `Published #${versions.find(item => item.Status === "Published").VersionId}`
+              ? "Published"
               : "Not published"}
           </span>
         </div>
@@ -2241,7 +2218,7 @@ const handleDrop = async (
               <option value="">Select version</option>
               {versions.map(item => (
                 <option key={item.VersionId} value={item.VersionId}>
-                  {item.Status} #{item.VersionId} · {item.EntryCount} entries{item.Label ? " · "+item.Label : ""}
+                  {item.Label || item.Status+" snapshot"} · {item.EntryCount} entries{item.CreatedAtUtc ? " · "+new Date(item.CreatedAtUtc).toLocaleString() : ""}
                 </option>
               ))}
             </select>
@@ -2254,12 +2231,26 @@ const handleDrop = async (
         <button type="button" className="tt-soft-btn" onClick={loadEmailReport} disabled={!selectedSession||busy}>Publication email</button>
         {emailReport?.session===String(selectedSession)&&<div className="panel" style={{marginTop:12}}><h3>Publication email notifications</h3>
           {!emailReport.configured&&<p>Email sending is not configured. In-app notices are available.</p>}
-          {!emailReport.version?<p>Publish a validated timetable first.</p>:<><p>Published version #{emailReport.version.VersionId}. Each message is sent only after your confirmation.</p>
+          {!emailReport.version?<p>Publish a validated timetable first.</p>:<><p>Published timetable for {emailReport.version.SessionName}. Each message is sent only after your confirmation.</p>
           <div className="tt-table-wrapper"><table><thead><tr><th>Teacher</th><th>Email availability</th><th>Status</th><th>Action</th></tr></thead><tbody>{emailReport.recipients.map(r=><tr key={r.TeacherId}><td>{r.TeacherName}</td><td>{r.HasEmail?"Available":"Missing"}</td><td>{r.Status}</td><td><button type="button" className="tt-soft-btn" disabled={busy||!emailReport.configured||!r.HasEmail||!["Not sent","Failed"].includes(r.Status)} onClick={()=>sendEmail(r)}>Send notice</button></td></tr>)}</tbody></table></div></>}
         </div>}
         {auditError&&<p role="alert">{auditError}</p>}
-        {auditRows?.session===String(selectedSession)&&<div className="tt-table-wrapper"><table><thead><tr><th>Change</th><th>Entry</th><th>Editor</th><th>Date/time</th></tr></thead><tbody>{auditRows.history.map(row=><tr key={row.AuditId}><td>{row.ChangeType}</td><td>#{row.TimetableEntryId}</td><td>{row.ActorUsername||"Database / unknown"}</td><td>{new Date(row.ChangedAtUtc).toLocaleString()}</td></tr>)}</tbody></table></div>}
-      </section>
+        {auditRows?.session===String(selectedSession)&&<div className="tt-table-wrapper"><table><thead><tr><th>Change</th><th>Entry</th><th>Editor</th><th>Date/time</th></tr></thead><tbody>{auditRows.history.map(row=><tr key={row.AuditId}><td>{row.ChangeType}</td><td>{row.NewValue?.SectionCode || row.OldValue?.SectionCode || "Lecture change"}</td><td>{row.ActorUsername||"Database / unknown"}</td><td>{new Date(row.ChangedAtUtc).toLocaleString()}</td></tr>)}</tbody></table></div>}
+      <div className="tt-danger-area"><strong>Danger zone</strong><p>Clearing the working timetable keeps a recovery draft. Locked lessons must be unlocked first.</p>          <button
+
+            type="button"
+
+            className="tt-delete-all-btn"
+
+            onClick={handleDeleteAll}
+
+            disabled={busy || entries.length === 0 || entries.some(row=>row.IsLocked)}
+
+          >
+
+            {entries.some(row=>row.IsLocked)?"Unlock lessons to clear":"Clear Timetable"}
+
+          </button></div></details>
 
       {baseError && <div className="tt-feedback tt-feedback-error" role="alert">
         {baseError} <button type="button" onClick={() => { setLoading(true); setBaseRevision(value => value + 1); }}>Retry setup</button>
@@ -2271,7 +2262,7 @@ const handleDrop = async (
       {notice && <p className="tt-feedback" role="status">{notice}</p>}
       {preview && (
         <section className="tt-preview" aria-labelledby="tt-preview-title">
-          <h2 id="tt-preview-title">Timetable preview for {sessionName}</h2>
+          <h2 id="tt-preview-title">2. Review preview · {sessionName}</h2>
           {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved</p>}
           <p role="status">{preview.isValid
             ? `Ready to save. ${preview.totalGenerated} new timetable rows.`
@@ -2670,7 +2661,7 @@ const handleDrop = async (
 
                 value={search}
 
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={event=>{setSearch(event.target.value);setListPage(1);}}
 
                 aria-label="Search timetable entries"
                 placeholder="Search section, subject, teacher or room..."
@@ -2681,7 +2672,7 @@ const handleDrop = async (
 
 
 
-            <select aria-label="Filter by day" value={dayFilter} onChange={(event) => setDayFilter(event.target.value)}>
+            <select aria-label="Filter by day" value={dayFilter} onChange={event=>{setDayFilter(event.target.value);setListPage(1);}}>
 
               <option value="">All Days</option>
 
@@ -2771,7 +2762,7 @@ const handleDrop = async (
 
                   <tbody>
 
-                    {filteredEntries.map((entry) => (
+                    {visibleEntries.map((entry) => (
 
                       <tr key={entry.TimetableEntryId}>
 
@@ -2910,6 +2901,7 @@ const handleDrop = async (
 
             )}
 
+            {filteredEntries.length>0&&<div className="tt-pagination" aria-label="Timetable pagination"><span>Showing {(currentPage-1)*pageSize+1}–{Math.min(currentPage*pageSize,filteredEntries.length)} of {filteredEntries.length} lectures</span><div><button type="button" className="tt-soft-btn" onClick={()=>setListPage(currentPage-1)} disabled={currentPage===1}>Previous</button><span>Page {currentPage} of {pageCount}</span><button type="button" className="tt-soft-btn" onClick={()=>setListPage(currentPage+1)} disabled={currentPage===pageCount}>Next</button></div></div>}
           </div>
 
         </>
