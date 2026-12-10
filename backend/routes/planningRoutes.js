@@ -7,4 +7,6 @@ router.get("/overview/:session",async(req,res)=>res.json({data:await service.ove
 router.get("/availability/:teacher",async(req,res)=>res.json({data:await service.availability(req.params.teacher)}));
 router.put("/availability/:teacher",async(req,res)=>res.json({data:await service.setAvailability(req.params.teacher,req.body)}));
 router.get("/compare/:session/:version",async(req,res)=>res.json({data:await service.compare(req.params.session,req.params.version)}));
+router.post("/clone/preview",async(req,res)=>res.json({data:await require("../postgres/sessionCloneService").cloneSession(req.body)}));
+router.post("/clone/apply",async(req,res)=>res.json({data:await require("../postgres/sessionCloneService").cloneSession(req.body,true)}));
 module.exports=router;
