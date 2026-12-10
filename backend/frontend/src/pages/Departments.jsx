@@ -672,12 +672,12 @@ function Departments() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="departments-field-1">
                                     Department Name
                                 </label>
 
 
-                                <input
+                                <input id="departments-field-1"
                                     type="text"
                                     name="DepartmentName"
                                     value={
@@ -698,12 +698,12 @@ function Departments() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="departments-field-2">
                                     Department Code
                                 </label>
 
 
-                                <input
+                                <input id="departments-field-2"
                                     type="text"
                                     name="DepartmentCode"
                                     value={

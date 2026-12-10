@@ -112,3 +112,6 @@ Migration 006 stores substitute duties separately from the weekly timetable. Adm
 
 ### Reports and publication email
 The Timetable page exports real `.xlsx` files (styled headers, frozen first row, filters and inline string cells) and paginated landscape A4 `.pdf` reports grouped by class, teacher, room or campus. Direct PDF uses high-resolution canvas pages, so its text is rasterized; the print-friendly HTML views remain available. Teacher Excel export is also available. Email is optional and disabled until `RESEND_API_KEY` and `NOTIFICATION_FROM` (verified sender) are configured in the backend environment. The administrator must explicitly confirm each publication email; the database tracks accepted/failed/uncertain requests and the provider idempotency key helps avoid duplicates. No messages are automatically sent on publication. Provider acceptance is not proof of delivery.
+
+### UI quality assurance
+The PostgreSQL CI workflow exercises authenticated admin routes at desktop and mobile widths, department creation, lesson lock/unlock, real XLSX/PDF downloads, mobile navigation and teacher access against the disposable test database. Test screenshots and reports contain test fixtures only. Legacy alert messages use dismissible notifications and standalone labels are associated with their form controls.

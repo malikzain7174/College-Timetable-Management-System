@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
     useEffect,
     useState
@@ -106,7 +107,7 @@ function TimeSlots() {
 
                 if (!cancelled) {
 
-                    alert(
+                    notify(
                         error.response?.data?.message ||
                         "Failed to load time slots."
                     );
@@ -356,7 +357,7 @@ function TimeSlots() {
             day > 7
         ) {
 
-            alert(
+            notify(
                 "Please select a valid day."
             );
 
@@ -366,7 +367,7 @@ function TimeSlots() {
 
         if (!formData.StartTime) {
 
-            alert(
+            notify(
                 "Start Time is required."
             );
 
@@ -376,7 +377,7 @@ function TimeSlots() {
 
         if (!formData.EndTime) {
 
-            alert(
+            notify(
                 "End Time is required."
             );
 
@@ -389,7 +390,7 @@ function TimeSlots() {
             formData.EndTime
         ) {
 
-            alert(
+            notify(
                 "End Time must be after Start Time."
             );
 
@@ -451,7 +452,7 @@ function TimeSlots() {
                 );
 
 
-                alert(
+                notify(
                     "Time slot updated successfully."
                 );
 
@@ -463,7 +464,7 @@ function TimeSlots() {
                 );
 
 
-                alert(
+                notify(
                     "Time slot added successfully."
                 );
             }
@@ -482,7 +483,7 @@ function TimeSlots() {
             );
 
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to save time slot."
             );
@@ -527,7 +528,7 @@ function TimeSlots() {
                 );
 
 
-            alert(
+            notify(
                 result.message ||
                 "Time slot processed successfully."
             );
@@ -544,7 +545,7 @@ function TimeSlots() {
             );
 
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to delete time slot."
             );

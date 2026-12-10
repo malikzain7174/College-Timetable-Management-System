@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   verify-postgresql:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - name: Install backend dependencies
@@ -68,3 +68,40 @@ jobs:
       - name: Run backend unit tests
         run: npm test
         working-directory: backend
+      - name: Build frontend for authenticated browser QA
+        run: |
+          npm ci --prefix backend/frontend
+          npm run build --prefix backend/frontend
+      - name: Install pinned browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/timetable-browser" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/timetable-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run authenticated desktop and mobile browser smoke
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/timetable-browser/node_modules/playwright
+          BROWSER_TEST_ARTIFACTS: ${{ runner.temp }}/timetable-browser-artifacts
+        run: node backend/scripts/browser-smoke.cjs
+      - name: Verify workbook structure
+        run: |
+          python3 - <<'PY'
+          import os, zipfile, xml.etree.ElementTree as ET
+          path=os.path.join(os.environ["RUNNER_TEMP"],"timetable-browser-artifacts","timetable.xlsx")
+          with zipfile.ZipFile(path) as z:
+              assert z.testzip() is None
+              for n in z.namelist():
+                  ET.fromstring(z.read(n))
+              assert "xl/worksheets/sheet1.xml" in z.namelist()
+          print("OOXML ZIP and XML validation passed")
+          PY
+      - name: Upload disposable-fixture browser results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-qa
+          path: ${{ runner.temp }}/timetable-browser-artifacts
+      - name: Report runtime dependency vulnerabilities
+        if: always()
+        continue-on-error: true
+        run: |
+          npm audit --omit=dev --prefix backend --audit-level=high || true
+          npm audit --omit=dev --prefix backend/frontend --audit-level=high || true

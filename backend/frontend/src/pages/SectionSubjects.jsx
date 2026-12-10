@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
     useEffect,
     useState
@@ -186,7 +187,7 @@ function SectionSubjects() {
 
                 if (!cancelled) {
 
-                    alert(
+                    notify(
                         error.response?.data?.message ||
                         "Failed to load Section Subjects."
                     );
@@ -363,7 +364,7 @@ function SectionSubjects() {
 
         if (!formData.SectionId) {
 
-            alert(
+            notify(
                 "Please select a Section."
             );
 
@@ -373,7 +374,7 @@ function SectionSubjects() {
 
         if (!formData.SubjectId) {
 
-            alert(
+            notify(
                 "Please select a Subject."
             );
 
@@ -383,7 +384,7 @@ function SectionSubjects() {
 
         if (!formData.TeacherId) {
 
-            alert(
+            notify(
                 "Please select a Teacher."
             );
 
@@ -404,7 +405,7 @@ function SectionSubjects() {
             weeklyHours <= 0
         ) {
 
-            alert(
+            notify(
                 "Weekly Hours must be greater than zero."
             );
 
@@ -418,7 +419,7 @@ function SectionSubjects() {
             formData.SectionId
         ) {
 
-            alert(
+            notify(
                 "A section cannot be shared with itself."
             );
 
@@ -493,7 +494,7 @@ function SectionSubjects() {
                 );
 
 
-                alert(
+                notify(
                     "Section Subject updated successfully."
                 );
 
@@ -505,7 +506,7 @@ function SectionSubjects() {
                 );
 
 
-                alert(
+                notify(
                     "Section Subject created successfully."
                 );
             }
@@ -524,7 +525,7 @@ function SectionSubjects() {
             );
 
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to save Section Subject."
             );
@@ -569,7 +570,7 @@ function SectionSubjects() {
                 );
 
 
-            alert(
+            notify(
                 result.message ||
                 "Section Subject processed successfully."
             );
@@ -586,7 +587,7 @@ function SectionSubjects() {
             );
 
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to delete Section Subject."
             );

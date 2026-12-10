@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
     useCallback,
     useEffect,
@@ -203,7 +204,7 @@ function Conflicts() {
         }).catch(error => {
             if (!cancelled) {
                 setLoading(false);
-                alert(error.response?.data?.message || "Failed to load academic sessions.");
+                notify(error.response?.data?.message || "Failed to load academic sessions.");
             }
         });
         return () => { cancelled = true; };
@@ -298,7 +299,7 @@ function Conflicts() {
                     );
 
 
-                    alert(
+                    notify(
                         error.response
                             ?.data
                             ?.message ||
@@ -395,7 +396,7 @@ function Conflicts() {
                 );
 
 
-                alert(
+                notify(
                     error.response
                         ?.data
                         ?.message ||
@@ -482,7 +483,7 @@ function Conflicts() {
                 );
 
 
-                alert(
+                notify(
                     error.response
                         ?.data
                         ?.message ||
@@ -913,12 +914,12 @@ function Conflicts() {
 
                 <div className="conflict-field">
 
-                    <label>
+                    <label htmlFor="conflicts-field-1">
                         Academic Session
                     </label>
 
 
-                    <select
+                    <select id="conflicts-field-1"
                         value={
                             selectedSession
                         }
@@ -952,12 +953,12 @@ function Conflicts() {
 
                 <div className="conflict-field">
 
-                    <label>
+                    <label htmlFor="conflicts-field-2">
                         Conflict Type
                     </label>
 
 
-                    <select
+                    <select id="conflicts-field-2"
                         value={
                             typeFilter
                         }
@@ -1003,12 +1004,12 @@ function Conflicts() {
 
                 <div className="conflict-field">
 
-                    <label>
+                    <label htmlFor="conflicts-field-3">
                         Severity
                     </label>
 
 
-                    <select
+                    <select id="conflicts-field-3"
                         value={
                             severityFilter
                         }
@@ -1048,12 +1049,12 @@ function Conflicts() {
                     "
                 >
 
-                    <label>
+                    <label htmlFor="conflicts-field-4">
                         Search
                     </label>
 
 
-                    <input
+                    <input id="conflicts-field-4"
                         type="text"
                         placeholder="Teacher, room, section..."
                         value={

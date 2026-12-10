@@ -306,6 +306,21 @@ function TeacherTimetable() {
     );
 }
 
+function WorkspaceNotifications(){
+    const [items,setItems]=useState([]);
+    useEffect(()=>{
+      let nextId=0;
+      const timers=new Map();
+      const listener=event=>{
+        const id=++nextId;
+        setItems(previous=>[...previous.slice(-3),{id,message:event.detail}]);
+        timers.set(id,setTimeout(()=>{setItems(previous=>previous.filter(item=>item.id!==id));timers.delete(id);},9000));
+      };
+      window.addEventListener("timetable-notification",listener);
+      return()=>{window.removeEventListener("timetable-notification",listener);for(const timer of timers.values())clearTimeout(timer);};
+    },[]);
+    return <div className="workspace-notifications" aria-live="polite" aria-atomic="false">{items.map(item=><div className="workspace-toast" key={item.id}><span>{item.message}</span><button type="button" aria-label="Dismiss notification" onClick={()=>setItems(previous=>previous.filter(current=>current.id!==item.id))}>×</button></div>)}</div>;
+}
 function Workspace({ user, onSignOut }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const admin = user.role === "Admin";
@@ -315,6 +330,7 @@ function Workspace({ user, onSignOut }) {
     return (
         <div className="app" onKeyDown={event => { if (event.key === "Escape") closeMenu(); }}>
             <a className="skip-link" href="#workspace-content">Skip to main content</a>
+            <WorkspaceNotifications/>
             <header className="mobile-header">
                 <Link to="/" onClick={closeMenu}>College Timetable</Link>
                 <button type="button" aria-controls="workspace-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>

@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
     useEffect,
     useMemo,
@@ -353,7 +354,7 @@ function TimetableRules() {
         setSubjects(Array.isArray(subjectData) ? subjectData : []);
         setSections(Array.isArray(sectionData) ? sectionData : []);
     }).catch(error => {
-        alert(error.response?.data?.message || "Failed to load timetable rules.");
+        notify(error.response?.data?.message || "Failed to load timetable rules.");
     }).finally(() => setLoading(false));
 
     useEffect(
@@ -647,7 +648,7 @@ function TimetableRules() {
                 !form.ScopeId
             ) {
 
-                alert(
+                notify(
                     "Please select the rule target."
                 );
 
@@ -697,7 +698,7 @@ function TimetableRules() {
                 );
 
 
-                alert(
+                notify(
                     error.response
                         ?.data
                         ?.message ||
@@ -740,7 +741,7 @@ function TimetableRules() {
 
             } catch (error) {
 
-                alert(
+                notify(
                     error.response
                         ?.data
                         ?.message ||
@@ -783,7 +784,7 @@ function TimetableRules() {
 
             } catch (error) {
 
-                alert(
+                notify(
                     error.response
                         ?.data
                         ?.message ||
@@ -978,11 +979,11 @@ function TimetableRules() {
 
                     <div className="tr-field">
 
-                        <label>
+                        <label htmlFor="timetablerules-field-1">
                             Teacher
                         </label>
 
-                        <select
+                        <select id="timetablerules-field-1"
                             value={
                                 form.ScopeId
                             }
@@ -1035,11 +1036,11 @@ function TimetableRules() {
 
                     <div className="tr-field">
 
-                        <label>
+                        <label htmlFor="timetablerules-field-2">
                             Subject
                         </label>
 
-                        <select
+                        <select id="timetablerules-field-2"
                             value={
                                 form.ScopeId
                             }
@@ -1094,11 +1095,11 @@ function TimetableRules() {
 
                     <div className="tr-field">
 
-                        <label>
+                        <label htmlFor="timetablerules-field-3">
                             Section
                         </label>
 
-                        <select
+                        <select id="timetablerules-field-3"
                             value={
                                 form.ScopeId
                             }
@@ -1240,11 +1241,11 @@ function TimetableRules() {
 
                         <div className="tr-field">
 
-                            <label>
+                            <label htmlFor="timetablerules-field-4">
                                 Rule
                             </label>
 
-                            <select
+                            <select id="timetablerules-field-4"
                                 value={
                                     form.RuleCode
                                 }
@@ -1277,11 +1278,11 @@ function TimetableRules() {
 
                         <div className="tr-field">
 
-                            <label>
+                            <label htmlFor="timetablerules-field-5">
                                 Apply To
                             </label>
 
-                            <select
+                            <select id="timetablerules-field-5"
                                 value={
                                     form.ScopeType
                                 }
@@ -1333,11 +1334,11 @@ function TimetableRules() {
 
                             <div className="tr-field">
 
-                                <label>
+                                <label htmlFor="timetablerules-field-6">
                                     Value
                                 </label>
 
-                                <input
+                                <input id="timetablerules-field-6"
                                     type="number"
                                     min="1"
                                     max="20"
@@ -1364,11 +1365,11 @@ function TimetableRules() {
 
                         <div className="tr-field">
 
-                            <label>
+                            <label htmlFor="timetablerules-field-7">
                                 Priority
                             </label>
 
-                            <input
+                            <input id="timetablerules-field-7"
                                 type="number"
                                 min="1"
                                 value={
@@ -1392,11 +1393,11 @@ function TimetableRules() {
 
                         <div className="tr-field tr-description">
 
-                            <label>
+                            <label htmlFor="timetablerules-field-8">
                                 Description
                             </label>
 
-                            <input
+                            <input id="timetablerules-field-8"
                                 type="text"
                                 value={
                                     form.Description

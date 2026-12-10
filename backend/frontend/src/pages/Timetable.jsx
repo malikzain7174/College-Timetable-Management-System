@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
 
   Fragment,
@@ -1155,7 +1156,7 @@ function Timetable() {
 
     if (!selectedSession) {
 
-      alert("Select Academic Session.");
+      notify("Select Academic Session.");
 
       return;
 
@@ -1165,7 +1166,7 @@ function Timetable() {
 
     if (!formData.SectionSubjectId || !formData.RoomId || !formData.TimeSlotId) {
 
-      alert("Section Subject, Room and Time Slot are required.");
+      notify("Section Subject, Room and Time Slot are required.");
 
       return;
 
