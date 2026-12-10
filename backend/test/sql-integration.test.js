@@ -113,11 +113,15 @@ test("SQL-backed timetable and authorization regressions", { skip: process.env.R
             const saved = status(await call("/timetable-versions/" + sessionId + "/published"), 200).data;
             assert.equal(saved.VersionId, published.VersionId);
             assert.equal(saved.entries.length, 5);
-            assert.equal(status(await call("/timetable-versions/" + sessionId), 200).data.length, 2);
+            const snapshots = status(await call("/timetable-versions/" + sessionId), 200).data;
+            assert.ok(snapshots.some(item => item.VersionId === draft.VersionId));
+            assert.ok(snapshots.some(item => item.VersionId === published.VersionId));
             const teacherToken = status(await call("/auth/login", "POST", { username: teacher, password }), 200).token;
             assert.equal(status(await call("/auth/timetable", "GET", undefined, teacherToken), 200).length, saved.entries.filter(row => row.TeacherId === one.TeacherId).length);
             await clear();
             assert.equal((await list()).length, 0);
+            const backups = status(await call("/timetable-versions/" + sessionId), 200).data;
+            assert.ok(backups.some(item => item.Label === "Automatic backup before clearing or replacing timetable" && item.EntryCount === 5));
             // The teacher still sees the published copy after admin clears working rows.
             assert.equal(status(await call("/auth/timetable", "GET", undefined, teacherToken), 200).length, saved.entries.filter(row => row.TeacherId === one.TeacherId).length);
             assert.equal(status(await call("/timetable-versions/" + sessionId + "/published"), 200).data.entries.length, 5);

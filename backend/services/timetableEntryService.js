@@ -1,5 +1,6 @@
 const { sql, withDatabaseLock } = require("../config/db");
 const { HttpError, positiveId } = require("../lib/httpError");
+const { currentActor } = require("../lib/requestActor");
 const { listEntries, getSchedulingData } = require("./timetableData");
 const { commonCohort, lectureKey, lectureProblems, placedPeriods } = require("./schedulingConstraints");
 
@@ -25,10 +26,30 @@ async function insertEntries(db, entries) {
     return recordset;
 }
 
+async function backupWorkingTimetable(db, sessionId, label) {
+    const entries = await listEntries({ sessionId }, db);
+    if (!entries.length) return null;
+    const actor = currentActor();
+    const { recordset: [snapshot] } = await db.request()
+        .input("sessionId", sql.Int, sessionId)
+        .input("label", sql.NVarChar(120), label)
+        .input("json", sql.NVarChar(sql.MAX), JSON.stringify(entries))
+        .input("count", sql.Int, entries.length)
+        .input("actorId", sql.Int, actor.userId)
+        .input("actorName", sql.NVarChar(100), actor.username)
+        .query(`
+            INSERT dbo.TimetableVersions
+                (AcademicSessionId, Label, Status, EntriesJson, EntryCount, CreatedByUserId, CreatedByUsername)
+            OUTPUT INSERTED.VersionId
+            VALUES (@sessionId,@label,N'Draft',@json,@count,@actorId,@actorName);
+        `);
+    return snapshot.VersionId;
+}
 async function clearEntries(db, sessionId) {
+    const backupVersionId = await backupWorkingTimetable(db, sessionId, "Automatic backup before clearing or replacing timetable");
     const { rowsAffected } = await db.request().input("id", sql.Int, sessionId)
         .query("DELETE FROM dbo.TimetableEntries WHERE AcademicSessionId = @id;");
-    return { deletedRows: rowsAffected[0] || 0 };
+    return { deletedRows: rowsAffected[0] || 0, backupVersionId };
 }
 
 function readEntry(body = {}) {
@@ -136,6 +157,7 @@ async function updateTimetableEntry(id, body) {
 
 async function deleteTimetableEntry(id) {
     return withExistingLecture(id, async (db, data, previous) => {
+        await backupWorkingTimetable(db, data.session.AcademicSessionId, "Automatic backup before deleting lecture");
         const ids = previous.map(row => row.TimetableEntryId);
         const result = await db.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
             .query("DELETE FROM dbo.TimetableEntries WHERE TimetableEntryId IN (SELECT CONVERT(int, value) FROM OPENJSON(@ids));");

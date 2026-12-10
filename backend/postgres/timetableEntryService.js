@@ -1,6 +1,7 @@
 "use strict";
 const { getPgPool, withPgAdvisoryLock } = require("./client");
 const { HttpError, positiveId } = require("../lib/httpError");
+const { currentActor } = require("../lib/requestActor");
 const { listEntries, getSchedulingData } = require("./timetableData");
 const { commonCohort, lectureKey, lectureProblems, placedPeriods } = require("../services/schedulingConstraints");
 
@@ -23,9 +24,20 @@ async function insertEntries(db,entries) {
   `,[JSON.stringify(entries)]);
   return rows;
 }
+async function backupWorkingTimetable(db, sessionId, label) {
+  const entries = await listEntries({sessionId},db);
+  if (!entries.length) return null;
+  const actor = currentActor();
+  const {rows:[snapshot]} = await db.query(`
+    INSERT INTO "TimetableVersions" ("AcademicSessionId","Label","Status","EntriesJson","EntryCount","CreatedByUserId","CreatedByUsername")
+    VALUES ($1,$2,'Draft',$3::jsonb,$4,$5,$6) RETURNING "VersionId"
+  `,[sessionId,label,JSON.stringify(entries),entries.length,actor.userId,actor.username]);
+  return snapshot.VersionId;
+}
 async function clearEntries(db,sessionId) {
+  const backupVersionId = await backupWorkingTimetable(db,sessionId,"Automatic backup before clearing or replacing timetable");
   const {rowCount}=await db.query('DELETE FROM "TimetableEntries" WHERE "AcademicSessionId"=$1',[positiveId(sessionId,"session ID")]);
-  return {deletedRows:rowCount||0};
+  return {deletedRows:rowCount||0,backupVersionId};
 }
 
 function readEntry(body = {}) {
@@ -127,7 +139,8 @@ async function updateTimetableEntry(key,body) {
   });
 }
 async function deleteTimetableEntry(key) {
-  return withExistingLecture(key,async(db,_data,previous)=>{
+  return withExistingLecture(key,async(db,data,previous)=>{
+    await backupWorkingTimetable(db,data.session.AcademicSessionId,"Automatic backup before deleting lecture");
     const ids=previous.map(row=>row.TimetableEntryId);
     const result=await db.query('DELETE FROM "TimetableEntries" WHERE "TimetableEntryId"=ANY($1::integer[])',[ids]);
     return result.rowCount;

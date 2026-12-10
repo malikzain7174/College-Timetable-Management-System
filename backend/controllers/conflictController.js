@@ -20,4 +20,11 @@ async function validateTimetable(req, res) {
     res.json({ success: true, data: await conflicts.validateTimetable(session) });
 }
 
-module.exports = { getAllConflicts, getConflictSummary, validateTimetable };
+async function getFeasibility(req,res) {
+    const id = positiveId(req.params.academicSessionId,"academic session");
+    const { getSchedulingData } = process.env.DB_PROVIDER === "postgres"
+        ? require("../postgres/timetableData") : require("../services/timetableData");
+    const { scheduleFeasibility } = require("../services/scheduleFeasibility");
+    res.json({ success: true, data: scheduleFeasibility(await getSchedulingData(id)) });
+}
+module.exports = { getAllConflicts, getConflictSummary, validateTimetable, getFeasibility };

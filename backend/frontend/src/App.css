@@ -733,3 +733,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .signin-card *, .sidebar nav a, .sidebar-signout { transition: none !important; }
 }
+
+.operations-session{display:flex;align-items:center;gap:12px;margin:0 0 20px;font-weight:650}.operations-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.operations-form{display:grid;gap:13px}.operations-form label{display:grid;gap:6px;font-weight:650}.operations-form input,.operations-form select,.operations-session select{font:inherit;min-height:42px;padding:9px 12px;border:1px solid #cdd7e7;border-radius:9px;background:#fff;width:100%;color:#14213c}.operations-session select{max-width:240px}.operations-results{margin-top:20px}.operation-lesson{border-top:1px solid #e4eaf4;padding:12px 0}.operation-lesson p{color:#657594}.operations-results li{margin:5px 0}@media(max-width:760px){.operations-grid{grid-template-columns:1fr}.operations-session{flex-wrap:wrap}}

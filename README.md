@@ -91,3 +91,15 @@ A shared lecture is created, moved or deleted for its sections together. Each se
 From `backend`, run `npm test` for the unit tests. To run the SQL regression suite, configure an isolated database whose name starts with `CollegeTimetableTest`, migrate and seed it, then set `RUN_SQL_TESTS=1` and run `npm test`. The SQL tests create and remove synthetic accounts and modify the demo timetable.
 
 From `backend/frontend`, run `npm run lint` and `npm run build`.
+
+## Recovery and scheduling readiness
+
+Clearing or replacing a working timetable automatically saves a Draft snapshot inside the same database transaction. PostgreSQL also snapshots before individual lecture deletion. Use Version Control to inspect or restore a recovery draft; incomplete drafts can be restored if they have no current conflicts. Publishing still requires a complete, valid timetable. The readiness dashboard and `/api/conflicts/feasibility/:academicSessionId` report active-period bounds and daily subject limits. These checks are necessary conditions, not a guarantee that every schedule can fit. No college timetable rules are automatically relaxed.
+
+### Teacher account management
+
+PostgreSQL administrators can create individual teacher accounts, reset passwords and disable or re-enable logins in **Teacher Accounts**. Passwords are bcrypt-hashed and password/status changes invalidate existing sessions via AuthVersion. No existing accounts or passwords are changed automatically. The teacher timetable includes a weekly lesson count and print action. SQL Server retains its original authentication functionality; the new management API is PostgreSQL-only.
+
+### Academic operations and recovery history
+
+The PostgreSQL-only Academic Operations page records calendar dates (holidays, exams, events and teacher leave) inside an academic session and supports soft cancellation. Substitute planning lists qualified active teachers who are free in the **working** timetable, excludes recorded absences and checks configured scheduling rules; candidates are advisory and are not automatically assigned. Calendar entries are visible to the relevant teacher, and the timetable recovery panel displays version labels and recent audit history. Migration 004 adds the calendar table without modifying existing data.

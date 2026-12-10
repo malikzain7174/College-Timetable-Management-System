@@ -96,7 +96,9 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.equal(published.Status, "Published");
     assert.equal((await versions.getPublishedVersion(session.AcademicSessionId)).entries.length, 1);
     assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);
-    await registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId);
+    const cleared = await registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId);
+    assert.ok(cleared.backupVersionId);
+    assert.equal((await versions.getVersion(session.AcademicSessionId, cleared.backupVersionId)).entries.length, 1);
     assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 0);
     // Publishing is immutable even when the working draft is cleared.
     assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);
@@ -106,11 +108,29 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.ok(changes.some(change => change.ChangeType === "INSERT"));
     assert.ok(changes.some(change => change.ChangeType === "DELETE"));
 
+    const operations = require("../postgres/academicOperationsService");
+    const event = await operations.createEvent({AcademicSessionId:session.AcademicSessionId,EventDate:"2026-09-07",EventType:"TeacherLeave",TeacherId:teacher.TeacherId,Title:"CI leave"});
+    assert.ok((await operations.listEvents(session.AcademicSessionId)).some(row=>row.EventId===event.EventId));
+    const suggestions = await operations.substituteSuggestions(session.AcademicSessionId,"2026-09-07",teacher.TeacherId);
+    assert.equal(suggestions.lessons.length,1);
+    assert.equal(suggestions.lessons[0].candidates.length,0);
+    await operations.cancelEvent(event.EventId);
+    assert.equal((await operations.listEvents(session.AcademicSessionId)).length,0);
+    await assert.rejects(operations.createEvent({AcademicSessionId:session.AcademicSessionId,EventDate:"2030-01-01",EventType:"Holiday",Title:"Out of session"}),err=>err.status===409);
     const password = "temporary-CI-Admin-Passphrase-2026";
     assert.match(await registry.authService.provisionAdmin("ci-admin", password, false), /created/);
     const logged = await registry.authService.signIn("ci-admin", password);
     assert.equal(logged.user.role, "Admin");
     assert.equal((await registry.authService.getSession(logged.token)).userId, logged.user.userId);
+    const accounts = require("../postgres/teacherAccountService");
+    const account = await accounts.createAccount({TeacherId:teacher.TeacherId,Username:"ci-teacher",Password:password});
+    const teacherLogin = await registry.authService.signIn("ci-teacher",password);
+    assert.equal(teacherLogin.user.teacherId,teacher.TeacherId);
+    assert.equal(teacherLogin.user.role,"Teacher");
+    await assert.rejects(accounts.createAccount({TeacherId:teacher.TeacherId,Username:"ci-teacher-other",Password:password}),err=>err.status===409);
+    await accounts.changeAccount(account.UserId,{IsActive:false});
+    assert.equal(await registry.authService.getSession(teacherLogin.token),null);
+    await assert.rejects(accounts.changeAccount(logged.user.userId,{IsActive:false}),err=>err.status===404);
     await registry.authService.signOut(logged.token);
     assert.equal(await registry.authService.getSession(logged.token), null);
   } finally {

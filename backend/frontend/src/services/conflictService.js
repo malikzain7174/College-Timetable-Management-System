@@ -72,3 +72,7 @@ export const validateTimetable =
 
         return response.data?.data;
     };
+
+export async function getFeasibility(sessionId) {
+    return (await axios.get(`${API_URL}/feasibility/${sessionId}`)).data.data;
+}

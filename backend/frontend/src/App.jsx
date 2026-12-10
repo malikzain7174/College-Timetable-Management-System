@@ -5,6 +5,8 @@ import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
 import Sections from "./pages/Sections";
 import Subjects from "./pages/Subjects";
 import Teachers from "./pages/Teachers";
+import TeacherAccounts from "./pages/TeacherAccounts";
+import AcademicOperations from "./pages/AcademicOperations";
 import Departments from "./pages/Departments";
 import Rooms from "./pages/Rooms";
 import TimeSlots from "./pages/TimeSlots";
@@ -20,13 +22,15 @@ import { getAllTeachers } from "./services/teacherService";
 import { getAllRooms } from "./services/roomService";
 import { getAllTimeSlots } from "./services/timeSlotService";
 import { getAllSectionSubjects } from "./services/sectionSubjectService";
-import { getConflictSummary } from "./services/conflictService";
+import { getConflictSummary, getFeasibility } from "./services/conflictService";
 
 const pages = [
     ["/sections", "Sections", "🏫", Sections, "Set up classes and academic sessions"],
     ["/departments", "Departments", "🏢", Departments, "Organize academic departments"],
     ["/subjects", "Subjects", "📚", Subjects, "Manage subjects and practical lessons"],
     ["/teachers", "Teachers", "👥", Teachers, "Manage faculty and assignments"],
+    ["/teacher-accounts", "Teacher Accounts", "🔐", TeacherAccounts, "Manage teacher login access"],
+    ["/academic-operations", "Academic Operations", "🗓️", AcademicOperations, "Calendar and substitute planning"],
     ["/rooms", "Rooms", "🚪", Rooms, "Configure classrooms and labs"],
     ["/timeslots", "Time Slots", "🕒", TimeSlots, "Define the teaching periods"],
     ["/sectionsubjects", "Section Subjects", "📋", SectionSubjects, "Assign subjects and teachers to sections"],
@@ -126,6 +130,7 @@ function Dashboard({ user }) {
     const [stats, setStats] = useState(null);
     const [health, setHealth] = useState(null);
     const [schedule, setSchedule] = useState(null);
+    const [feasibility, setFeasibility] = useState(null);
     const [error, setError] = useState("");
     const [reload, setReload] = useState(0);
 
@@ -152,15 +157,17 @@ function Dashboard({ user }) {
                 const prepared = !!current && assignments.some(assignment => assignment.IsActive && currentSectionIds.has(assignment.SectionId))
                     && rooms.some(room => room.IsActive) && slots.some(slot => slot.IsActive);
                 setStats({ counts: [sections.length, subjects.length, teachers.length, rooms.length], prepared, current });
-                const summary = current ? await getConflictSummary(current.AcademicSessionId) : null;
+                const [summary, capacity] = current ? await Promise.all([getConflictSummary(current.AcademicSessionId), getFeasibility(current.AcademicSessionId)]) : [null,null];
                 if (!cancelled) {
                     setSchedule(summary);
+                    setFeasibility(capacity);
                     setError("");
                 }
             } catch {
                 if (!cancelled) {
                     setStats(null);
                     setSchedule(null);
+                    setFeasibility(null);
                     setError("Unable to load dashboard data. Check the connection and retry.");
                 }
             }
@@ -189,6 +196,12 @@ function Dashboard({ user }) {
                 ))}
             </section>
             {error && <p className="app-error" role="alert">{error} <button onClick={() => setReload(value => value + 1)}>Retry</button></p>}
+            {feasibility && <section className="panel" style={{marginBottom:20}} aria-label="Scheduling readiness">
+                <div className="panel-header"><div><h2>Scheduling readiness</h2><p>{feasibility.scheduled} of {feasibility.required} required weekly periods scheduled · {feasibility.activeSlots} active slots</p></div><Link to="/timetable" className="primary-action">Review timetable</Link></div>
+                <progress aria-label="Weekly schedule completion" max="100" value={feasibility.completionPercent} style={{width:"100%",height:16}} />
+                <p><strong>{feasibility.completionPercent}% complete</strong> · {feasibility.missing} periods remaining</p>
+                {feasibility.issues.length > 0 && <div className="app-error" role="status"><strong>Scheduling capacity must be resolved</strong><ul>{feasibility.issues.map((issue,index)=><li key={index}>{issue.message}</li>)}</ul></div>}
+            </section>}
             <section className="dashboard-grid">
                 <div className="panel">
                     <div className="panel-header">
@@ -228,6 +241,13 @@ function Dashboard({ user }) {
 
 const days = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+function TeacherCalendar({sessionId}) {
+    const [items,setItems]=useState([]);
+    const [error,setError]=useState("");
+    useEffect(()=>{let live=true;if(sessionId)api.get(apiUrl("/api/auth/calendar/"+sessionId)).then(({data})=>{if(live)setItems(data.data||[]);}).catch(()=>{if(live)setError("Calendar unavailable.");});return()=>{live=false;};},[sessionId]);
+    return <section className="panel" style={{marginTop:24}}><h2>College notices and calendar</h2>{error?<p>{error}</p>:items.length?<ul>{items.map(item=><li key={item.EventId}>{item.EventDate}: {item.Title} ({item.EventType})</li>)}</ul>:<p>No events recorded.</p>}</section>;
+}
+
 function TeacherTimetable() {
     const [entries, setEntries] = useState(null);
     const [selected, setSelected] = useState("");
@@ -250,6 +270,7 @@ function TeacherTimetable() {
     return (
         <section>
             <h1>My Timetable</h1>
+            {rows.length>0&&<div className="panel" style={{marginBottom:16}}><strong>{new Set(rows.map(row=>row.DayOfWeek+":"+row.TimeSlotId)).size} teaching periods this week</strong><p>Includes shared lectures only once per time slot.</p><button className="primary-action" type="button" onClick={()=>window.print()}>Print timetable</button></div>}
             {error ? <p role="alert">{error}</p> : !entries ? <p role="status">Loading your timetable…</p> : (
                 rows.length ? <>
                     <label htmlFor="teacher-session">Academic session</label>{" "}
@@ -265,6 +286,7 @@ function TeacherTimetable() {
                             </tr>)}</tbody>
                         </table>
                     </div>
+                    <TeacherCalendar key={selected} sessionId={selected}/>
                 </> : <p>You have no scheduled lessons.</p>
             )}
         </section>
