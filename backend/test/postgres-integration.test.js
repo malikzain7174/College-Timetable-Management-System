@@ -174,6 +174,8 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.equal(await registry.authService.getSession(teacherLogin.token),null);
     await assert.rejects(accounts.changeAccount(logged.user.userId,{IsActive:false}),err=>err.status===404);
     const recess=await registry.timeSlotService.createTimeSlot({DayOfWeek:1,StartTime:"08:40",EndTime:"09:00",SlotName:"Morning pause",SlotType:"Break",IsActive:true});
+    const secondPeriod=await registry.timeSlotService.createTimeSlot({DayOfWeek:1,StartTime:"09:00",EndTime:"09:40",SlotName:"Period 2",SlotType:"Lecture",IsActive:true});
+    assert.ok(secondPeriod.TimeSlotId);
     const storedBreak=await registry.timeSlotService.getTimeSlotById(recess.TimeSlotId);
     assert.equal(storedBreak.SlotType,"Break");assert.equal(storedBreak.IsActive,0);
     await assert.rejects(registry.timetableEntryService.createTimetableEntry({SectionSubjectId:assignment.SectionSubjectId,RoomId:room.RoomId,TimeSlotId:recess.TimeSlotId,AcademicSessionId:session.AcademicSessionId,ClassType:"Regular"}),err=>err.status===409&&/break/i.test(err.message));

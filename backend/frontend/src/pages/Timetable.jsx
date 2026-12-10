@@ -3010,14 +3010,14 @@ const handleDrop = async (
               <thead>
                 <tr>
                   <th className="tt-editor-class-head">CLASS</th>
-                  {breakPositions.has(0)&&<th className="tt-editor-break-head">BREAK<small>{getBreakTime(0,editorDay)}</small></th>}
+                  {breaksByDay.get(editorDay)?.has(0)&&<th className="tt-editor-break-head">BREAK<small>{getBreakTime(0,editorDay)}</small></th>}
                   {periodIndexes.map((period) => (
                     <Fragment key={`editor-head-${period}`}>
                       <th>
                         <strong>Period {period}</strong>
                         <small>{getTimeForPeriod(period, editorDay)}</small>
                       </th>
-                      {breakPositions.has(period) && (
+                      {breaksByDay.get(editorDay)?.has(period) && (
                         <th className="tt-editor-break-head">BREAK<small>{getBreakTime(period,editorDay)}</small></th>
                       )}
                     </Fragment>
@@ -3036,7 +3036,7 @@ const handleDrop = async (
                       )}
                     </th>
 
-                    {breakPositions.has(0)&&breakCell("tt-editor-break-cell","leading-break")}
+                    {breaksByDay.get(editorDay)?.has(0)&&breakCell("tt-editor-break-cell","leading-break")}
                     {periodIndexes.map((period) => {
                       const entry = getEntryForEditorCell(
                         section.SectionId,
@@ -3099,7 +3099,7 @@ const handleDrop = async (
                             )}
                           </td>
 
-                          {breakPositions.has(period) && (
+                          {breaksByDay.get(editorDay)?.has(period) && (
                             <td className="tt-editor-break-cell">
                               B<br />R<br />E<br />A<br />K
                             </td>
@@ -3236,8 +3236,7 @@ const handleDrop = async (
 
 
                           {breakPositions.has(0)&&breakCell("tt-report-break-cell","leading-break")}
-                          {breakPositions.has(0)&&breakCell("tt-report-break-cell","leading-break")}
-                        {periodIndexes.map((period) => {
+                          {periodIndexes.map((period) => {
 
                             const cellGroups = getClassCellGroups(
 
@@ -3478,6 +3477,7 @@ const handleDrop = async (
 
 
 
+                        {breakPositions.has(0)&&breakCell("tt-report-break-cell","leading-break")}
                         {periodIndexes.map((period) => {
 
                           const cellGroups = getTeacherCellGroups(

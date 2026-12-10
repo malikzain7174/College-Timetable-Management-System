@@ -2,7 +2,7 @@
 
 // Isolated PostgreSQL implementation. Not wired to Express until the
 // remaining SQL Server services are migrated and end-to-end tests pass.
-const { getPgPool } = require("./client");
+const { getPgPool, withPgTransaction } = require("./client");
 const { HttpError } = require("../lib/httpError");
 const {isBreak} = require("../services/slotTypes");
 
@@ -63,13 +63,18 @@ function createTimeSlotService(pool = getPgPool()) {
 
   const updateTimeSlot = async (timeSlotId, slot) => {
     const values=payload(slot);
-    const result=await pool.query(`
+    return withPgTransaction(async db=>{
+    const {rows:sessions}=await db.query('SELECT "AcademicSessionId" FROM "AcademicSessions" ORDER BY "AcademicSessionId"');
+    for(const session of sessions)await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text,0))",["timetable:session:"+session.AcademicSessionId]);
+    await db.query('LOCK TABLE "TimeSlots" IN SHARE ROW EXCLUSIVE MODE');
+    const result=await db.query(`
       UPDATE "TimeSlots" SET "DayOfWeek" = $2, "StartTime" = $3::time,
         "EndTime" = $4::time, "SlotName" = $5, "IsActive" = $6,"SlotType"=$7
-      WHERE "TimeSlotId" = $1 AND ($6::smallint=1 OR NOT EXISTS(SELECT 1 FROM "TimetableEntries" e WHERE e."TimeSlotId"=$1))
+      WHERE "TimeSlotId" = $1 AND ($6::smallint=1 OR (NOT EXISTS(SELECT 1 FROM "TimetableEntries" e WHERE e."TimeSlotId"=$1) AND NOT EXISTS(SELECT 1 FROM "SubstituteDuties" d WHERE d."TimeSlotId"=$1 AND d."IsActive")))
     `, [id(timeSlotId), ...values]);
     if(!result.rowCount)throw new HttpError(409,"A slot with scheduled lectures cannot be changed into a break or disabled. Move its lectures first.");
     return result.rowCount;
+    },pool);
   };
 
   const deleteTimeSlot = async timeSlotId =>

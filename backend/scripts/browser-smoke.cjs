@@ -65,7 +65,7 @@ async function main(){
  await page.locator(".teacher-picker-options").first().getByRole("checkbox",{name:/CI Computing/}).check();
  await page.getByRole("button",{name:"Remove CI Computing"}).waitFor();
  await page.screenshot({path:path.join(out,"teacher-form.png"),fullPage:true});
- await page.goto(base+"/timeslots");await page.getByText("1 teaching periods / week",{exact:true}).waitFor();
+ await page.goto(base+"/timeslots");await page.getByText("2 teaching periods / week",{exact:true}).waitFor();
  await page.getByText("1 breaks / week",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Quick Schedule Builder",exact:true}).click();
  await page.getByLabel("First period starts").fill("08:10");await page.getByLabel("Last period (minutes)").fill("40");
@@ -109,8 +109,10 @@ async function main(){
  }
  await page.getByRole("button",{name:/Class Wise/}).click();
  await page.locator(".tt-class-report-table").first().waitFor();
- assert.equal(await page.locator(".tt-class-report-table").first().locator(".tt-report-period-head").count(),1);
+ assert.equal(await page.locator(".tt-class-report-table").first().locator(".tt-report-period-head").count(),2);
  assert.equal(await page.locator(".tt-class-report-table").first().locator(".tt-report-break-head").count(),1);
+ const header=await page.locator(".tt-class-report-table").first().locator("thead tr").first().locator("th").allTextContents();
+ assert.deepEqual(header.map(x=>x.trim()),["LEC","1","BREAK","2"]);
  await page.screenshot({path:path.join(out,"timetable-desktop.png"),fullPage:true});
  await page.setViewportSize({width:390,height:844});
  for(const route of routes){

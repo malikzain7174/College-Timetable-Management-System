@@ -589,6 +589,7 @@ const deleteTimeSlot = async (
             }
 
 
+            if(deleteError.code==="23503") return res.status(409).json({message:"This slot is used by timetable records or substitute duties. Move or cancel the affected lessons first."});
             throw deleteError;
         }
 
