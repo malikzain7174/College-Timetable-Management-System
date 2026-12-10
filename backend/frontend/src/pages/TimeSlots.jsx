@@ -12,6 +12,7 @@ import {
 } from "../services/timeSlotService";
 
 import "./TimeSlots.css";
+import BulkTiming from "./BulkTiming";
 
 
 const DAY_OPTIONS = [
@@ -40,6 +41,7 @@ const initialFormData = {
 
 
 function TimeSlots() {
+    const [bulkOpen,setBulkOpen]=useState(false);
 
     // ==================================================
     // STATE
@@ -636,6 +638,7 @@ function TimeSlots() {
                 </div>
 
 
+                <div className="workspace-header-actions"><button type="button" className="tt-soft-btn" onClick={()=>setBulkOpen(v=>!v)} disabled={loading||saving||!timeSlots.length}>Quick Schedule Builder</button>
                 <button
                     type="button"
                     className="add-timeslot-btn"
@@ -644,11 +647,12 @@ function TimeSlots() {
                     }
                 >
                     + Add Time Slot
-                </button>
+                </button></div>
 
             </div>
 
 
+            {bulkOpen&&<BulkTiming slots={timeSlots} onSaved={refreshTimeSlots} onClose={()=>setBulkOpen(false)}/>}
             {/* FORM */}
 
             {showForm && (
@@ -968,7 +972,7 @@ function TimeSlots() {
                             <thead>
 
                                 <tr>
-                                    <th>ID</th>
+                                    
                                     <th>Day</th>
                                     <th>Slot</th>
                                     <th>Start Time</th>
@@ -1029,11 +1033,7 @@ function TimeSlots() {
                                                 }
                                             >
 
-                                                <td>
-                                                    {
-                                                        slot.TimeSlotId
-                                                    }
-                                                </td>
+                                                
 
 
                                                 <td>
