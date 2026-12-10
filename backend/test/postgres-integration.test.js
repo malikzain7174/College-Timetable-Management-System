@@ -108,6 +108,15 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     assert.ok(changes.some(change => change.ChangeType === "INSERT"));
     assert.ok(changes.some(change => change.ChangeType === "DELETE"));
 
+    const operations = require("../postgres/academicOperationsService");
+    const event = await operations.createEvent({AcademicSessionId:session.AcademicSessionId,EventDate:"2026-09-07",EventType:"TeacherLeave",TeacherId:teacher.TeacherId,Title:"CI leave"});
+    assert.ok((await operations.listEvents(session.AcademicSessionId)).some(row=>row.EventId===event.EventId));
+    const suggestions = await operations.substituteSuggestions(session.AcademicSessionId,"2026-09-07",teacher.TeacherId);
+    assert.equal(suggestions.lessons.length,1);
+    assert.equal(suggestions.lessons[0].candidates.length,0);
+    await operations.cancelEvent(event.EventId);
+    assert.equal((await operations.listEvents(session.AcademicSessionId)).length,0);
+    await assert.rejects(operations.createEvent({AcademicSessionId:session.AcademicSessionId,EventDate:"2030-01-01",EventType:"Holiday",Title:"Out of session"}),err=>err.status===409);
     const password = "temporary-CI-Admin-Passphrase-2026";
     assert.match(await registry.authService.provisionAdmin("ci-admin", password, false), /created/);
     const logged = await registry.authService.signIn("ci-admin", password);

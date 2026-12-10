@@ -33,4 +33,10 @@ router.get("/timetable", requireSession, async (req, res) => {
     res.json(await getTeacherVisibleTimetable(req.user.teacherId));
 });
 
+router.get("/calendar/:sessionId", requireSession, async (req,res)=>{
+    if(req.user.role!=="Teacher")throw new HttpError(403,"Teacher access is required.");
+    if(process.env.DB_PROVIDER!=="postgres")throw new HttpError(501,"Calendar requires PostgreSQL.");
+    const {listEvents}=require("../postgres/academicOperationsService");
+    res.json({data:await listEvents(req.params.sessionId,req.user.teacherId)});
+});
 module.exports = router;

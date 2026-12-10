@@ -99,3 +99,7 @@ Clearing or replacing a working timetable automatically saves a Draft snapshot i
 ### Teacher account management
 
 PostgreSQL administrators can create individual teacher accounts, reset passwords and disable or re-enable logins in **Teacher Accounts**. Passwords are bcrypt-hashed and password/status changes invalidate existing sessions via AuthVersion. No existing accounts or passwords are changed automatically. The teacher timetable includes a weekly lesson count and print action. SQL Server retains its original authentication functionality; the new management API is PostgreSQL-only.
+
+### Academic operations and recovery history
+
+The PostgreSQL-only Academic Operations page records calendar dates (holidays, exams, events and teacher leave) inside an academic session and supports soft cancellation. Substitute planning lists qualified active teachers who are free in the **working** timetable, excludes recorded absences and checks configured scheduling rules; candidates are advisory and are not automatically assigned. Calendar entries are visible to the relevant teacher, and the timetable recovery panel displays version labels and recent audit history. Migration 004 adds the calendar table without modifying existing data.

@@ -9,7 +9,8 @@ const schemaDir = path.resolve(__dirname, "../../database/postgres");
 const migrations = [
   "001_initial_schema",
   "002_scheduling_features",
-  "003_timetable_audit_trigger"
+  "003_timetable_audit_trigger",
+  "004_academic_calendar"
 ];
 const baseTables = [
   "AcademicSessions", "Campuses", "ClassYears", "Departments", "PasswordResetTokens",

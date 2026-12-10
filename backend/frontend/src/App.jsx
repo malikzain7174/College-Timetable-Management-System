@@ -6,6 +6,7 @@ import Sections from "./pages/Sections";
 import Subjects from "./pages/Subjects";
 import Teachers from "./pages/Teachers";
 import TeacherAccounts from "./pages/TeacherAccounts";
+import AcademicOperations from "./pages/AcademicOperations";
 import Departments from "./pages/Departments";
 import Rooms from "./pages/Rooms";
 import TimeSlots from "./pages/TimeSlots";
@@ -29,6 +30,7 @@ const pages = [
     ["/subjects", "Subjects", "📚", Subjects, "Manage subjects and practical lessons"],
     ["/teachers", "Teachers", "👥", Teachers, "Manage faculty and assignments"],
     ["/teacher-accounts", "Teacher Accounts", "🔐", TeacherAccounts, "Manage teacher login access"],
+    ["/academic-operations", "Academic Operations", "🗓️", AcademicOperations, "Calendar and substitute planning"],
     ["/rooms", "Rooms", "🚪", Rooms, "Configure classrooms and labs"],
     ["/timeslots", "Time Slots", "🕒", TimeSlots, "Define the teaching periods"],
     ["/sectionsubjects", "Section Subjects", "📋", SectionSubjects, "Assign subjects and teachers to sections"],
@@ -239,6 +241,13 @@ function Dashboard({ user }) {
 
 const days = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+function TeacherCalendar({sessionId}) {
+    const [items,setItems]=useState([]);
+    const [error,setError]=useState("");
+    useEffect(()=>{let live=true;if(sessionId)api.get(apiUrl("/api/auth/calendar/"+sessionId)).then(({data})=>{if(live)setItems(data.data||[]);}).catch(()=>{if(live)setError("Calendar unavailable.");});return()=>{live=false;};},[sessionId]);
+    return <section className="panel" style={{marginTop:24}}><h2>College notices and calendar</h2>{error?<p>{error}</p>:items.length?<ul>{items.map(item=><li key={item.EventId}>{item.EventDate}: {item.Title} ({item.EventType})</li>)}</ul>:<p>No events recorded.</p>}</section>;
+}
+
 function TeacherTimetable() {
     const [entries, setEntries] = useState(null);
     const [selected, setSelected] = useState("");
@@ -277,6 +286,7 @@ function TeacherTimetable() {
                             </tr>)}</tbody>
                         </table>
                     </div>
+                    <TeacherCalendar key={selected} sessionId={selected}/>
                 </> : <p>You have no scheduled lessons.</p>
             )}
         </section>

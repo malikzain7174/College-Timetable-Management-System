@@ -14,6 +14,7 @@ import {
 
 import { Link } from "react-router-dom";
 import { getFeasibility } from "../services/conflictService";
+import { api, apiUrl } from "../config/api";
 import { getAllSections, getSectionLookups } from "../services/sectionService";
 
 import { getAllSectionSubjects } from "../services/sectionSubjectService";
@@ -183,6 +184,8 @@ function Timetable() {
   const [versionBusy, setVersionBusy] = useState(false);
   const [versionError, setVersionError] = useState("");
   const [versionRevision, setVersionRevision] = useState(0);
+  const [auditRows,setAuditRows]=useState(null);
+  const [auditError,setAuditError]=useState("");
 
 
   // Drag & Drop timetable editor state
@@ -1307,6 +1310,12 @@ function Timetable() {
     }
   };
 
+  const loadAudit = async () => {
+    setAuditError("");
+    try { const {data}=await api.get(apiUrl("/api/timetable-audit/"+selectedSession),{params:{limit:100}});
+      setAuditRows({session:String(selectedSession),history:data.history||[]});
+    } catch(err){setAuditError(err.response?.data?.message||"Could not load audit history.");}
+  };
   const saveVersion = async (publish) => {
     if (!selectedSession || busy || !entries.length) return;
     if (publish && !window.confirm(
@@ -2184,7 +2193,7 @@ const handleDrop = async (
               <option value="">Select version</option>
               {versions.map(item => (
                 <option key={item.VersionId} value={item.VersionId}>
-                  {item.Status} #{item.VersionId} · {item.EntryCount} entries
+                  {item.Status} #{item.VersionId} · {item.EntryCount} entries{item.Label ? " · "+item.Label : ""}
                 </option>
               ))}
             </select>
@@ -2193,6 +2202,9 @@ const handleDrop = async (
             disabled={!selectedVersionId || busy || sessionLoading}>Restore Version</button>
         </div>
         {versionError && <p className="tt-feedback tt-feedback-error" role="alert">{versionError}</p>}
+        <button type="button" className="tt-soft-btn" onClick={loadAudit} disabled={!selectedSession||busy}>View recent audit history</button>
+        {auditError&&<p role="alert">{auditError}</p>}
+        {auditRows?.session===String(selectedSession)&&<div className="tt-table-wrapper"><table><thead><tr><th>Change</th><th>Entry</th><th>Editor</th><th>Date/time</th></tr></thead><tbody>{auditRows.history.map(row=><tr key={row.AuditId}><td>{row.ChangeType}</td><td>#{row.TimetableEntryId}</td><td>{row.ActorUsername||"Database / unknown"}</td><td>{new Date(row.ChangedAtUtc).toLocaleString()}</td></tr>)}</tbody></table></div>}
       </section>
 
       {baseError && <div className="tt-feedback tt-feedback-error" role="alert">
