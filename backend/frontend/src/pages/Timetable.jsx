@@ -1237,6 +1237,7 @@ function Timetable() {
       setOperationError("");
       setPreview(null);
       await deleteTimetableEntry(entry.TimetableEntryId);
+      setVersionRevision(value => value + 1);
       setNotice(shared ? "Shared lecture removed." : "Timetable entry removed.");
       refreshTimetable();
     } catch (error) {

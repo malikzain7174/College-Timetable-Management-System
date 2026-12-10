@@ -5,6 +5,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
 import Sections from "./pages/Sections";
 import Subjects from "./pages/Subjects";
 import Teachers from "./pages/Teachers";
+import TeacherAccounts from "./pages/TeacherAccounts";
 import Departments from "./pages/Departments";
 import Rooms from "./pages/Rooms";
 import TimeSlots from "./pages/TimeSlots";
@@ -27,6 +28,7 @@ const pages = [
     ["/departments", "Departments", "🏢", Departments, "Organize academic departments"],
     ["/subjects", "Subjects", "📚", Subjects, "Manage subjects and practical lessons"],
     ["/teachers", "Teachers", "👥", Teachers, "Manage faculty and assignments"],
+    ["/teacher-accounts", "Teacher Accounts", "🔐", TeacherAccounts, "Manage teacher login access"],
     ["/rooms", "Rooms", "🚪", Rooms, "Configure classrooms and labs"],
     ["/timeslots", "Time Slots", "🕒", TimeSlots, "Define the teaching periods"],
     ["/sectionsubjects", "Section Subjects", "📋", SectionSubjects, "Assign subjects and teachers to sections"],
@@ -259,6 +261,7 @@ function TeacherTimetable() {
     return (
         <section>
             <h1>My Timetable</h1>
+            {rows.length>0&&<div className="panel" style={{marginBottom:16}}><strong>{new Set(rows.map(row=>row.DayOfWeek+":"+row.TimeSlotId)).size} teaching periods this week</strong><p>Includes shared lectures only once per time slot.</p><button className="primary-action" type="button" onClick={()=>window.print()}>Print timetable</button></div>}
             {error ? <p role="alert">{error}</p> : !entries ? <p role="status">Loading your timetable…</p> : (
                 rows.length ? <>
                     <label htmlFor="teacher-session">Academic session</label>{" "}

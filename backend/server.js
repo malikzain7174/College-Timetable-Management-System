@@ -11,6 +11,12 @@ const { requireSession, requireAdmin } = require("./middleware/auth");
 
 const app = express();
 app.disable("x-powered-by");
+app.use((req,res,next)=>{
+    res.set("X-Content-Type-Options","nosniff");
+    res.set("X-Frame-Options","DENY");
+    res.set("Referrer-Policy","strict-origin-when-cross-origin");
+    next();
+});
 const proxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
 if (Number.isInteger(proxyHops) && proxyHops > 0) app.set("trust proxy", proxyHops);
 
@@ -58,6 +64,7 @@ app.get("/health", health);
 app.use("/api/auth", require("./routes/authRoutes"));
 app.use("/api", requireSession, requireAdmin);
 app.use("/api/teachers", require("./routes/teacherRoutes"));
+app.use("/api/teacher-accounts", require("./routes/teacherAccountRoutes"));
 app.use("/api/subjects", require("./routes/subjectRoutes"));
 app.use("/api/sections", require("./routes/sectionRoutes"));
 app.use("/api/departments", require("./routes/departmentRoutes"));

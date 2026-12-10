@@ -157,6 +157,7 @@ async function updateTimetableEntry(id, body) {
 
 async function deleteTimetableEntry(id) {
     return withExistingLecture(id, async (db, data, previous) => {
+        await backupWorkingTimetable(db, data.session.AcademicSessionId, "Automatic backup before deleting lecture");
         const ids = previous.map(row => row.TimetableEntryId);
         const result = await db.request().input("ids", sql.NVarChar(sql.MAX), JSON.stringify(ids))
             .query("DELETE FROM dbo.TimetableEntries WHERE TimetableEntryId IN (SELECT CONVERT(int, value) FROM OPENJSON(@ids));");

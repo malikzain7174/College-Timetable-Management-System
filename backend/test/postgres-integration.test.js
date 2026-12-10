@@ -113,6 +113,15 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const logged = await registry.authService.signIn("ci-admin", password);
     assert.equal(logged.user.role, "Admin");
     assert.equal((await registry.authService.getSession(logged.token)).userId, logged.user.userId);
+    const accounts = require("../postgres/teacherAccountService");
+    const account = await accounts.createAccount({TeacherId:teacher.TeacherId,Username:"ci-teacher",Password:password});
+    const teacherLogin = await registry.authService.signIn("ci-teacher",password);
+    assert.equal(teacherLogin.user.teacherId,teacher.TeacherId);
+    assert.equal(teacherLogin.user.role,"Teacher");
+    await assert.rejects(accounts.createAccount({TeacherId:teacher.TeacherId,Username:"ci-teacher-other",Password:password}),err=>err.status===409);
+    await accounts.changeAccount(account.UserId,{IsActive:false});
+    assert.equal(await registry.authService.getSession(teacherLogin.token),null);
+    await assert.rejects(accounts.changeAccount(logged.user.userId,{IsActive:false}),err=>err.status===404);
     await registry.authService.signOut(logged.token);
     assert.equal(await registry.authService.getSession(logged.token), null);
   } finally {
