@@ -8,16 +8,18 @@ const { sql, poolPromise } =
 
 const subjectSelect = `
     SELECT
-        SubjectId,
-        SubjectCode,
-        SubjectName,
+        s.SubjectId,
+        s.SubjectCode,
+        s.SubjectName,
+        s.DepartmentId,
+        d.DepartmentName,
         CreditHours,
         WeeklyHours,
         IsPractical,
-        IsActive,
-        CreatedAt
+        s.IsActive,
+        s.CreatedAt
 
-    FROM Subjects
+    FROM Subjects s LEFT JOIN Departments d ON d.DepartmentId=s.DepartmentId
 `;
 
 
@@ -71,7 +73,7 @@ const getSubjectById = async (id) => {
                 ${subjectSelect}
 
                 WHERE
-                    SubjectId =
+                    s.SubjectId =
                     @SubjectId
             `);
 
@@ -83,8 +85,7 @@ const getSubjectById = async (id) => {
 // ======================================================
 // CREATE SUBJECT
 //
-// DepartmentId is intentionally not used.
-// DB column can stay nullable.
+// Preserve the optional department relationship.
 // ======================================================
 
 const createSubject = async (
@@ -110,6 +111,7 @@ const createSubject = async (
                 subject.SubjectName
             )
 
+            .input("DepartmentId", sql.Int, subject.DepartmentId ?? null)
             .input(
                 "CreditHours",
                 sql.Decimal(5, 2),
@@ -144,6 +146,7 @@ const createSubject = async (
                 (
                     SubjectCode,
                     SubjectName,
+                    DepartmentId,
                     CreditHours,
                     WeeklyHours,
                     IsPractical,
@@ -157,6 +160,7 @@ const createSubject = async (
                 (
                     @SubjectCode,
                     @SubjectName,
+                    @DepartmentId,
                     @CreditHours,
                     @WeeklyHours,
                     @IsPractical,
@@ -203,6 +207,7 @@ const updateSubject = async (
                 subject.SubjectName
             )
 
+            .input("DepartmentId", sql.Int, subject.DepartmentId ?? null)
             .input(
                 "CreditHours",
                 sql.Decimal(5, 2),
@@ -242,6 +247,7 @@ const updateSubject = async (
                     SubjectName =
                         @SubjectName,
 
+                    DepartmentId = @DepartmentId,
                     CreditHours =
                         @CreditHours,
 

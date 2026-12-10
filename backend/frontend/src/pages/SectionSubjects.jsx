@@ -1149,7 +1149,7 @@ function SectionSubjects() {
 
                                 <tr>
 
-                                    <th>ID</th>
+                                    
 
                                     <th>
                                         Section
@@ -1195,11 +1195,7 @@ function SectionSubjects() {
                                             }
                                         >
 
-                                            <td>
-                                                {
-                                                    mapping.SectionSubjectId
-                                                }
-                                            </td>
+                                            
 
 
                                             <td>

@@ -85,9 +85,12 @@ const validateSubject = body => {
     }
 
 
+    const DepartmentId = body.DepartmentId == null || body.DepartmentId === "" ? null : Number(body.DepartmentId);
+    if (DepartmentId !== null && (!Number.isSafeInteger(DepartmentId) || DepartmentId < 1)) return { error: "Select a valid department." };
     return {
 
         data: {
+            DepartmentId,
 
             SubjectCode,
 
@@ -262,6 +265,7 @@ const createSubject = async (
 
     } catch (error) {
 
+        if (error.code === "23503" || error.number === 547) return res.status(409).json({message:"The selected department is unavailable."});
         console.error(
             "CREATE SUBJECT ERROR:",
             error
@@ -270,7 +274,7 @@ const createSubject = async (
 
         if (
             error.number === 2601 ||
-            error.number === 2627
+            error.number === 2627 || error.code === "23505"
         ) {
 
             return res.status(409).json({
@@ -350,6 +354,7 @@ const updateSubject = async (
         }
 
 
+        if (!Object.hasOwn(req.body,"DepartmentId")) validation.data.DepartmentId = existing.DepartmentId ?? null;
         await subjectService
             .updateSubject(
                 id,
@@ -365,6 +370,7 @@ const updateSubject = async (
 
     } catch (error) {
 
+        if (error.code === "23503" || error.number === 547) return res.status(409).json({message:"The selected department is unavailable."});
         console.error(
             "UPDATE SUBJECT ERROR:",
             error
@@ -373,7 +379,7 @@ const updateSubject = async (
 
         if (
             error.number === 2601 ||
-            error.number === 2627
+            error.number === 2627 || error.code === "23505"
         ) {
 
             return res.status(409).json({

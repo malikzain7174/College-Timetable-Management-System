@@ -68,6 +68,19 @@ const normalizeIds = (values) => {
 // COMPONENT
 // ======================================================
 
+function TeacherPicker({title,link,items,selected,idKey,nameKey,codeKey,onSelect,disabled}){
+    const [query,setQuery]=useState("");
+    const [open,setOpen]=useState(false);
+    const visible=items.filter(row=>String(row[nameKey]+" "+(row[codeKey]||"")).toLowerCase().includes(query.trim().toLowerCase()));
+    return <section className="teacher-picker">
+      <div className="teacher-picker-title"><strong>{title} *</strong><Link to={link}>Manage</Link></div>
+      <div className="teacher-picker-chips">{selected.length?selected.map(id=>{const row=items.find(x=>Number(x[idKey])===id);return <button type="button" key={id} disabled={disabled} onClick={()=>onSelect(id,false)} aria-label={"Remove "+(row?.[nameKey]||"selection")}>{row?.[nameKey]||"Unavailable selection"} <span aria-hidden="true">×</span></button>}):<span className="teacher-picker-hint">No selections yet</span>}</div>
+      <button type="button" className="teacher-picker-trigger" aria-expanded={open} onClick={()=>setOpen(v=>!v)} disabled={disabled}>{open?"Done selecting":"Choose "+title.toLowerCase()} <span>{selected.length} selected</span></button>
+      {open&&<div className="teacher-picker-menu"><input type="search" aria-label={"Search "+title} placeholder={"Search "+title.toLowerCase()+"…"} value={query} onChange={e=>setQuery(e.target.value)}/>
+        <div className="teacher-picker-options">{visible.length?visible.map(row=><label key={row[idKey]}><input type="checkbox" checked={selected.includes(Number(row[idKey]))} onChange={e=>onSelect(Number(row[idKey]),e.target.checked)} disabled={disabled}/><span>{row[nameKey]}</span><small>{row[codeKey]}</small></label>):<p>No matching results.</p>}</div>
+      </div>}
+    </section>;
+}
 function Teachers() {
 
     const [
@@ -840,11 +853,9 @@ function Teachers() {
             () =>
                 subjects.filter(
                     subject =>
-                        subject.IsActive !== false
+                        Boolean(subject.IsActive) || formData.SubjectIds.includes(Number(subject.SubjectId))
                 ),
-            [
-                subjects
-            ]
+            [subjects, formData.SubjectIds]
         );
 
 
@@ -1030,253 +1041,13 @@ function Teachers() {
                         }
                     >
 
+                        <p className="teacher-form-intro">Enter the teacher’s details first, then choose their departments and teaching subjects.</p>
                         <div className="form-grid">
 
 
                             {/* =================================
                                 DEPARTMENTS
                             ================================= */}
-
-                            <div className="form-group teacher-wide-field">
-
-                                <div className="teacher-field-heading">
-
-                                    <label>
-                                        Departments *
-                                    </label>
-
-
-                                    <Link
-                                        to="/departments"
-                                        className="manage-link"
-                                    >
-                                        + Manage Departments
-                                    </Link>
-
-                                </div>
-
-
-                                {departments.length === 0 ? (
-
-                                    <div className="teacher-selection-message">
-
-                                        No departments found.
-                                        Please add departments first.
-
-                                    </div>
-
-                                ) : (
-
-                                    <div className="teacher-selection-grid">
-
-                                        {departments
-                                            .filter(
-                                                department =>
-                                                    department.IsActive !==
-                                                    false
-                                            )
-                                            .map(
-                                                department => {
-
-                                                    const departmentId =
-                                                        Number(
-                                                            department.DepartmentId
-                                                        );
-
-
-                                                    const checked =
-                                                        selectedDepartmentIds
-                                                            .includes(
-                                                                departmentId
-                                                            );
-
-
-                                                    return (
-
-                                                        <label
-                                                            key={
-                                                                department.DepartmentId
-                                                            }
-                                                            className={
-                                                                checked
-                                                                    ? "teacher-selection selected"
-                                                                    : "teacher-selection"
-                                                            }
-                                                        >
-
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={
-                                                                    checked
-                                                                }
-                                                                disabled={
-                                                                    saving
-                                                                }
-                                                                onChange={
-                                                                    event =>
-                                                                        handleDepartmentSelection(
-                                                                            departmentId,
-                                                                            event.target.checked
-                                                                        )
-                                                                }
-                                                            />
-
-
-                                                            <span>
-
-                                                                {
-                                                                    department.DepartmentName
-                                                                }
-
-                                                            </span>
-
-
-                                                            <small>
-
-                                                                {
-                                                                    department.DepartmentCode
-                                                                }
-
-                                                            </small>
-
-                                                        </label>
-                                                    );
-                                                }
-                                            )}
-
-                                    </div>
-                                )}
-
-                            </div>
-
-
-                            {/* =================================
-                                SUBJECTS
-                            ================================= */}
-
-                            <div className="form-group teacher-wide-field">
-
-                                <div className="teacher-field-heading">
-
-                                    <label>
-                                        Subjects Teacher Can Teach *
-                                    </label>
-
-
-                                    <Link
-                                        to="/subjects"
-                                        className="manage-link"
-                                    >
-                                        + Manage Subjects
-                                    </Link>
-
-                                </div>
-
-
-                                {availableSubjects.length === 0 ? (
-
-                                    <div className="teacher-selection-message">
-
-                                        No active subjects found.
-                                        Please add or activate subjects
-                                        from the Subjects module.
-
-                                    </div>
-
-                                ) : (
-
-                                    <div className="teacher-selection-grid">
-
-                                        {availableSubjects.map(
-                                            subject => {
-
-                                                const subjectId =
-                                                    Number(
-                                                        subject.SubjectId
-                                                    );
-
-
-                                                const checked =
-                                                    selectedSubjectIds
-                                                        .includes(
-                                                            subjectId
-                                                        );
-
-
-                                                return (
-
-                                                    <label
-                                                        key={
-                                                            subject.SubjectId
-                                                        }
-                                                        className={
-                                                            checked
-                                                                ? "teacher-selection selected"
-                                                                : "teacher-selection"
-                                                        }
-                                                    >
-
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={
-                                                                checked
-                                                            }
-                                                            disabled={
-                                                                saving
-                                                            }
-                                                            onChange={
-                                                                event =>
-                                                                    handleSubjectSelection(
-                                                                        subjectId,
-                                                                        event.target.checked
-                                                                    )
-                                                            }
-                                                        />
-
-
-                                                        <span>
-
-                                                            {
-                                                                subject.SubjectName
-                                                            }
-
-                                                        </span>
-
-
-                                                        <small>
-
-                                                            {
-                                                                subject.SubjectCode
-                                                            }
-
-                                                        </small>
-
-                                                    </label>
-                                                );
-                                            }
-                                        )}
-
-                                    </div>
-                                )}
-
-
-                                <div className="teacher-selected-summary">
-
-                                    Selected Subjects:{" "}
-
-                                    <strong>
-
-                                        {
-                                            selectedSubjectIds
-                                                .length
-                                        }
-
-                                    </strong>
-
-                                </div>
-
-                            </div>
-
 
                             {/* =================================
                                 EMPLOYEE CODE
@@ -1482,6 +1253,10 @@ function Teachers() {
 
                             </div>
 
+                            <div className="teacher-wide-field teacher-picker-pair">
+                                <TeacherPicker title="Departments" link="/departments" items={departments.filter(d=>Boolean(d.IsActive)||selectedDepartmentIds.includes(Number(d.DepartmentId)))} selected={selectedDepartmentIds} idKey="DepartmentId" nameKey="DepartmentName" codeKey="DepartmentCode" onSelect={handleDepartmentSelection} disabled={saving}/>
+                                <TeacherPicker title="Subjects teacher can teach" link="/subjects" items={availableSubjects} selected={selectedSubjectIds} idKey="SubjectId" nameKey="SubjectName" codeKey="SubjectCode" onSelect={handleSubjectSelection} disabled={saving}/>
+                            </div>
                         </div>
 
 

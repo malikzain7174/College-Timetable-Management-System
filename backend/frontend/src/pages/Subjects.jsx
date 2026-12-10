@@ -830,9 +830,7 @@ function Subjects() {
 
                                 <tr>
 
-                                    <th>
-                                        ID
-                                    </th>
+                                    
 
                                     <th>
                                         Code
@@ -882,11 +880,7 @@ function Subjects() {
                                             }
                                         >
 
-                                            <td>
-                                                {
-                                                    subject.SubjectId
-                                                }
-                                            </td>
+                                            
 
 
                                             <td>
@@ -909,8 +903,7 @@ function Subjects() {
 
                                             <td>
                                                 {
-                                                    subject.DepartmentName ||
-                                                    "N/A"
+                                                    subject.DepartmentName || "Unassigned"
                                                 }
                                             </td>
 
