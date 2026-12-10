@@ -9,4 +9,6 @@ router.put("/availability/:teacher",async(req,res)=>res.json({data:await service
 router.get("/compare/:session/:version",async(req,res)=>res.json({data:await service.compare(req.params.session,req.params.version)}));
 router.post("/clone/preview",async(req,res)=>res.json({data:await require("../postgres/sessionCloneService").cloneSession(req.body)}));
 router.post("/clone/apply",async(req,res)=>res.json({data:await require("../postgres/sessionCloneService").cloneSession(req.body,true)}));
+router.post("/import/preview",async(req,res)=>res.json({data:await require("../postgres/bulkImportService").bulkImport(req.body)}));
+router.post("/import/apply",async(req,res)=>res.json({data:await require("../postgres/bulkImportService").bulkImport(req.body,true)}));
 module.exports=router;
