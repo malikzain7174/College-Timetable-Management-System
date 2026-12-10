@@ -68,7 +68,61 @@ function pdfFromJpegs(images){
  images.forEach((bytes,i)=>{const p=3+i*3,img=p+1,c=p+2;const drawing=utf("q 841.89 0 0 595.28 0 0 cm /Im0 Do Q");object(p,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 841.89 595.28] /Resources << /XObject << /Im0 "+img+" 0 R >> >> /Contents "+c+" 0 R >>");object(img,"<< /Type /XObject /Subtype /Image /Width 1684 /Height 1190 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+bytes.length+" >>",bytes);object(c,"<< /Length "+drawing.length+" >>",drawing);});
  const xref=size;append(utf("xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n"));return join(parts);
 }
+// Text-based PDF for Latin/WinAnsi reports; preserve Unicode fidelity through the existing canvas fallback.
+const pdfLiteral=value=>"("+Array.from(String(value??"")).map(c=>c.codePointAt(0)>=32&&c.codePointAt(0)<=126?c:c==="·"?"*":c==="–"||c==="—"?"-":c==="’"?"'":c==="“"||c==="”"?'"':"?").replace(/[\\()]/g,c=>"\\"+c)+")";
+const supportedText=value=>Array.from(String(value??"")).every(c=>{const n=c.codePointAt(0);return n>=32&&n<=126||"·–—’“”".includes(c);});
+function wrapReportCell(value,width,size=9){
+ const max=Math.max(5,Math.floor(width/(size*.65)));
+ const words=String(value??"").split(/\s+/),lines=[];let line="";
+ for(let word of words){
+   while(word.length>max){if(line){lines.push(line);line="";}lines.push(word.slice(0,max));word=word.slice(max);}
+   if(!word)continue;
+   if(line&&line.length+word.length+1>max){lines.push(line);line=word;}else line+=(line?" ":"")+word;
+ }
+ if(line||!lines.length)lines.push(line);return lines;
+}
+export function createTextPdf(headers,rows,title,subtitle){
+ const w=841.89,h=595.28,left=24,tableW=w-48;
+ const weights=headers.map((_,i)=>[1.25,1.4,1.5,.8,.75,.75,1,.9][i]||1);
+ const widths=weights.map(v=>v*tableW/weights.reduce((a,b)=>a+b,0));
+ const pages=[];let body="",y=0,pageNo=0;
+ const write=(x,y0,text,size=9,bold=false)=>"BT /"+(bold?"F2":"F1")+" "+size+" Tf 1 0 0 1 "+x.toFixed(2)+" "+y0.toFixed(2)+" Tm "+pdfLiteral(text)+" Tj ET\n";
+ function start(){
+   body="0.08 0.17 0.33 rg 0 516 841.89 80 re f\n1 1 1 rg\n"+write(left,562,title,17,true)+write(left,538,subtitle,10);
+   y=498;body+="0.90 0.94 0.99 rg "+left+" "+(y-24)+" "+tableW+" 24 re f\n0.08 0.17 0.33 rg\n";
+   let x=left;headers.forEach((v,i)=>{body+=write(x+4,y-15,v,8,true);x+=widths[i];});y-=24;pageNo++;
+ }
+ function finish(){body+="0.32 0.39 0.49 rg\n"+write(left,18,"FCSC | Weekly timetable report",9)+write(742,18,"Page "+pageNo,9);pages.push(body);}
+ start();
+ rows.forEach((r,index)=>{
+   const wrapped=headers.map((_,i)=>wrapReportCell(r[i],widths[i]-8));
+   const rowH=Math.max(22,...wrapped.map(a=>a.length*11+8));
+   // Keep complete rows on each page. Extremely long cells retain full text across continuation rows.
+   const maxLines=37;
+   const chunks=Math.max(1,Math.ceil((rowH-8)/11/maxLines));
+   for(let part=0;part<chunks;part++){
+     const lines=wrapped.map(a=>a.slice(part*maxLines,(part+1)*maxLines));
+     const height=Math.max(22,...lines.map(a=>a.length*11+8));
+     if(y-height<36){finish();start();}
+     if(index%2===0)body+="0.96 0.98 1 rg "+left+" "+(y-height)+" "+tableW+" "+height+" re f\n";
+     body+="0.09 0.15 0.25 rg\n";let x=left;
+     lines.forEach((a,i)=>{a.forEach((line,j)=>{body+=write(x+4,y-13-j*11,line);});x+=widths[i];});
+     body+="0.86 0.90 0.95 RG 0.5 w "+left+" "+(y-height)+" m "+(left+tableW)+" "+(y-height)+" l S\n";y-=height;
+   }
+ });
+ finish();
+ const parts=[utf("%PDF-1.4\n")],offsets=[0];let length=parts[0].length;
+ const append=text=>{const b=utf(text);parts.push(b);length+=b.length;};
+ function obj(id,value){offsets[id]=length;append(id+" 0 obj\n"+value+"\nendobj\n");}
+ obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+ obj(2,"<< /Type /Pages /Count "+pages.length+" /Kids ["+pages.map((_,i)=>(5+2*i)+" 0 R").join(" ")+"] >>");
+ obj(3,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+ obj(4,"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+ pages.forEach((stream,i)=>{const p=5+2*i;obj(p,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+w+" "+h+"] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(p+1)+" 0 R >>");obj(p+1,"<< /Length "+utf(stream).length+" >>\nstream\n"+stream+"endstream");});
+ const xref=length;append("xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");return join(parts);
+}
 export async function exportPdf(headers,rows,title,subtitle,filename){
+ if([title,subtitle,...headers,...rows.flat()].every(supportedText)){download(createTextPdf(headers,rows,title,subtitle),"application/pdf",filename+".pdf");return;}
  const count=Math.max(1,Math.ceil(rows.length/20)),images=[];
  for(let i=0;i<count;i++)images.push(await jpegPage(headers,rows.slice(i*20,(i+1)*20),title,subtitle,i+1,count));
  download(pdfFromJpegs(images),"application/pdf",filename+".pdf");
