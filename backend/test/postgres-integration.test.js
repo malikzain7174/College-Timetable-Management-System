@@ -221,6 +221,12 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const cloned=await require("../postgres/sessionCloneService").cloneSession({sourceSessionId:session.AcademicSessionId,name:"CI Next Session",suffix:"NEXT",start:"2027-09-01",end:"2028-06-30"});
     assert.equal(cloned.sections,1);assert.equal(cloned.assignments,2);assert.equal(cloned.codes[0],"CI-A-NEXT");
     const {rows:[notCloned]}=await db.query('SELECT count(*)::int AS n FROM "AcademicSessions" WHERE "SessionName"=$1',["CI Next Session"]);assert.equal(notCloned.n,0);
+    const imports=require("../postgres/bulkImportService");
+    const importBody={kind:"subjects",rows:[{SubjectCode:"CI-IMPORT",SubjectName:"CI Import",DepartmentCode:"CI-D",WeeklyPeriods:"2",CreditHours:"1",Practical:"No"}]};
+    const ip=await imports.bulkImport(importBody);
+    assert.equal(ip.canApply,true);assert.equal(ip.count,1);
+    const created=await imports.bulkImport({...importBody,fingerprint:ip.fingerprint},true);assert.equal(created.created,1);
+    assert.equal((await imports.bulkImport(importBody)).canApply,false);
     const portals=require("../postgres/scopedPortalService");
     await portals.create({Role:"Student",Username:"ci-student",Password:"test-only-student-password",SectionId:section.SectionId});
     const student=await registry.authService.signIn("ci-student","test-only-student-password");

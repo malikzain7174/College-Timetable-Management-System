@@ -262,7 +262,7 @@ function TeacherNotifications(){
     useEffect(()=>{let live=true;Promise.all([api.get(apiUrl("/api/auth/notifications")),api.get(apiUrl("/api/auth/duties"))]).then(([notices,duties])=>{if(live)setData({notices:notices.data.data,duties:duties.data.data});}).catch(()=>{if(live)setError("Unable to load notices and duties.");});return()=>{live=false;};},[rev]);
     return <section className="panel" style={{marginTop:24}}><div className="panel-header"><h2>Schedule updates and substitute duties</h2><button type="button" onClick={()=>{setError("");setRev(n=>n+1);}}>Refresh</button></div>
       {error?<p role="alert">{error}</p>:!data?<p role="status">Loading updates…</p>:<>{data.notices.map(n=><p key={n.VersionId}><strong>Published timetable</strong> · {n.SessionName} · {n.Label || "Published update"}</p>)}
-      {data.duties.map(d=><p key={d.DutyId}><strong>{d.DutyDate} · {d.StartTime.slice(0,5)} · {d.SubjectName}</strong> · {d.SectionCodes} · Substitute: {d.SubstituteTeacherName}</p>)}
+      {data.duties.map(d=><p key={d.DutyId}><strong>{d.DutyDate} · {d.StartTime.slice(0,5)} · {d.SubjectName}</strong> · {d.SectionCodes} · Substitute: {d.SubstituteTeacherName}{d.NeedsReview&&<strong> · Needs admin review</strong>}</p>)}
       {!data.notices.length&&!data.duties.length&&<p>No published updates or assigned substitute duties.</p>}</>}
     </section>;
 }
