@@ -16,7 +16,9 @@ function parallelElectives(data){
   if(members.length!==2||members.some(x=>x.length!==1)||Number(ids[0])===Number(ids[1])){fail("Select two distinct active subject assignments.");continue;}
   if(rows.some(r=>!r.TeacherIsActive||!r.SubjectIsActive)||Number(rows[0].TeacherId)===Number(rows[1].TeacherId)){fail("Parallel electives require distinct active teachers and subjects.");continue;}
   if(!(Number(rows[0].WeeklyHours)>0)||Number(rows[0].WeeklyHours)!==Number(rows[1].WeeklyHours)){fail("Both elective subjects must have the same positive weekly period target.");continue;}
-  pairs.push({sectionId,rows,required:Number(rows[0].WeeklyHours)});
+  const counts=rule.RuleValueObject?.studentCounts;
+  if(counts!==undefined&&(!Array.isArray(counts)||counts.length!==2||counts.some(n=>!Number.isSafeInteger(n)||n<1)||counts[0]+counts[1]!==Number(rows[0].StudentCount))){fail("Elective group sizes must be positive and sum to the section student count.");continue;}
+  pairs.push({sectionId,rows:rows.map((r,i)=>({...r,ElectiveStudentCount:counts?.[i]??Number(r.StudentCount||0)})),required:Number(rows[0].WeeklyHours)});
  }
  return {pairs,issues};
 }
@@ -35,4 +37,9 @@ function pairingProblems(data,entries){
  }
  return conflicts;
 }
-module.exports={CODE,parallelElectives,isParallelPair,pairingProblems};
+function electiveStudentCount(row,data){
+ if(String(row.ClassType).toLowerCase()==="common")return Number(row.StudentCount||0);
+ const pair=parallelElectives(data).pairs.find(p=>p.sectionId===Number(row.SectionId));
+ return pair?.rows.find(r=>r.SectionSubjectId===row.SectionSubjectId)?.ElectiveStudentCount??Number(row.StudentCount||0);
+}
+module.exports={CODE,parallelElectives,isParallelPair,pairingProblems,electiveStudentCount};

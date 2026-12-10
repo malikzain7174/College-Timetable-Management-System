@@ -233,7 +233,7 @@ const RULE_CATALOG = [
 
 
 const EMPTY_FORM = {
-    ElectiveA:"",ElectiveB:"",
+    ElectiveA:"",ElectiveB:"",CountA:"",CountB:"",
 
     RuleCode:
         "TEACHER_MIN_START_PERIOD",
@@ -452,7 +452,7 @@ function TimetableRules() {
 
                     ...previous,
 
-                    ElectiveA:"",ElectiveB:"",
+                    ElectiveA:"",ElectiveB:"",CountA:"",CountB:"",
                     RuleCode:
                         catalog.code,
 
@@ -526,7 +526,7 @@ function TimetableRules() {
 
 
             setForm({
-                ElectiveA:valueObject.subjectIds?.[0]??"",ElectiveB:valueObject.subjectIds?.[1]??"",
+                ElectiveA:valueObject.subjectIds?.[0]??"",ElectiveB:valueObject.subjectIds?.[1]??"",CountA:valueObject.studentCounts?.[0]??"",CountB:valueObject.studentCounts?.[1]??"",
                 RuleCode:
                     rule.RuleCode,
 
@@ -599,7 +599,7 @@ function TimetableRules() {
             }
 
 
-            if(form.RuleCode==="PARALLEL_ELECTIVES")ruleValue={subjectIds:[Number(form.ElectiveA),Number(form.ElectiveB)]};
+            if(form.RuleCode==="PARALLEL_ELECTIVES")ruleValue={subjectIds:[Number(form.ElectiveA),Number(form.ElectiveB)],...(form.CountA!==""||form.CountB!==""?{studentCounts:[Number(form.CountA),Number(form.CountB)]}:{})};
             return {
 
                 RuleCode:
@@ -908,7 +908,7 @@ function TimetableRules() {
             ) {
 
                 case "PARALLEL_ELECTIVES":
-                    return (value.subjectIds||[]).map(id=>subjects.find(s=>Number(s.SubjectId)===Number(id))?.SubjectName||"Subject unavailable").join(" / ")+" · same period";
+                    return (value.subjectIds||[]).map((id,i)=>(subjects.find(s=>Number(s.SubjectId)===Number(id))?.SubjectName||"Subject unavailable")+(value.studentCounts?.[i]?" ("+value.studentCounts[i]+" students)":"")).join(" / ")+" · same period";
                 case "TEACHER_DAILY_MAX":
 
                     return (
@@ -1337,7 +1337,9 @@ function TimetableRules() {
                         {form.RuleCode==="PARALLEL_ELECTIVES"&&<>
                             <div className="tr-field"><label htmlFor="elective-a">First elective subject</label><select id="elective-a" required value={form.ElectiveA} onChange={e=>setForm(p=>({...p,ElectiveA:e.target.value}))}><option value="">Select subject</option>{subjects.filter(s=>s.IsActive&&String(s.SubjectId)!==String(form.ElectiveB)).map(s=><option key={s.SubjectId} value={s.SubjectId}>{s.SubjectName}</option>)}</select></div>
                             <div className="tr-field"><label htmlFor="elective-b">Second elective subject</label><select id="elective-b" required value={form.ElectiveB} onChange={e=>setForm(p=>({...p,ElectiveB:e.target.value}))}><option value="">Select subject</option>{subjects.filter(s=>s.IsActive&&String(s.SubjectId)!==String(form.ElectiveA)).map(s=><option key={s.SubjectId} value={s.SubjectId}>{s.SubjectName}</option>)}</select></div>
-                            <p className="tr-description">Choose two subjects already assigned to this section, with equal weekly periods and different teachers. One pair per section. Both subjects will share the same periods, in separate rooms.</p>
+                            <div className="tr-field"><label htmlFor="elective-count-a">First elective student count (optional)</label><input id="elective-count-a" type="number" min="1" step="1" value={form.CountA} onChange={e=>setForm(p=>({...p,CountA:e.target.value}))}/></div>
+                            <div className="tr-field"><label htmlFor="elective-count-b">Second elective student count (optional)</label><input id="elective-count-b" type="number" min="1" step="1" value={form.CountB} onChange={e=>setForm(p=>({...p,CountB:e.target.value}))}/></div>
+                            <p className="tr-description">Both counts must add up to the section student count. Leave both blank to use conservative full-section capacity. Electives share periods but use separate teachers and rooms.</p>
                         </>}
 
 

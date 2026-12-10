@@ -2120,7 +2120,7 @@ const handleDrop = async (
       {preview && (
         <section className="tt-preview" aria-labelledby="tt-preview-title">
           <h2 id="tt-preview-title">2. Review preview · {sessionName}</h2>
-          {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved</p>}
+          {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved{preview.optimizationCost!=null?" · Quality cost "+preview.optimizationCost+" (lower is better)":""}</p>}
           <p role="status">{preview.isValid
             ? `Ready to save. ${preview.totalGenerated} new timetable rows.`
             : `Review required. ${preview.missingAssignments.length} incomplete assignments and ${preview.totalConflicts} conflicts.`}</p>

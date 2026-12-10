@@ -1,5 +1,5 @@
 const {isTeachingSlot}=require("./slotTypes");
-const {isParallelPair,pairingProblems}=require("./parallelElectives");
+const {isParallelPair,pairingProblems,electiveStudentCount}=require("./parallelElectives");
 const { getBestRule, getMatchingRules } = require("./timetableRuleService");
 const { teacherTravelViolation } = require("./teacherTravel");
 
@@ -121,7 +121,7 @@ function lectureProblems(rows, otherEntries, data) {
 
     if (!isTeachingSlot(slot) || !room?.IsActive) add("Inactive Resource Conflict", "Lessons require an active teaching period and room; breaks cannot receive lectures.");
     const sections = new Set(rows.map(row => row.SectionId));
-    const students = [...new Map(rows.map(row => [row.SectionId, row.StudentCount || 0])).values()]
+    const students = [...new Map(rows.map(row => [row.SectionId, electiveStudentCount(row,data)])).values()]
         .reduce((sum, count) => sum + count, 0);
     if (room && students > room.Capacity) {
         add(isCommon(first) ? "Common Room Capacity Conflict" : "Room Capacity Conflict", `Room capacity is ${room.Capacity} for ${students} students.`);
