@@ -106,3 +106,6 @@ The PostgreSQL-only Academic Operations page records calendar dates (holidays, e
 
 ### Workspace reliability (PostgreSQL)
 Migration 005 adds persistent lesson locks and shared login-rate buckets. Locking a shared lecture protects every linked row. Replacement preserves locked lessons and their IDs; clearing, deleting or restoring cannot remove locked rows until unlocked. Generation compares up to three deterministic task orders, selecting the least-conflicting, most-complete candidate; it is a bounded heuristic, not an exact solver. PostgreSQL login throttling counts attempts across instances (15 per 15-minute IP window). The workspace uses grouped navigation and shared responsive styling. Certificate-verifying SSL mode is explicit for existing pg defaults.
+
+### Date-specific substitute assignment and notifications
+Migration 006 stores substitute duties separately from the weekly timetable. Admins record leave and explicitly confirm assignment of the best qualified free candidate or another eligible candidate. Assignments are checked again under the session timetable lock, including existing substitute duties. Teachers see their relevant duties and published timetable notices. Review recorded duties after weekly schedule/calendar changes. No email delivery provider is configured by this release.

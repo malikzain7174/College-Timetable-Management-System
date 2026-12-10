@@ -124,6 +124,15 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const suggestions = await operations.substituteSuggestions(session.AcademicSessionId,"2026-09-07",teacher.TeacherId);
     assert.equal(suggestions.lessons.length,1);
     assert.equal(suggestions.lessons[0].candidates.length,0);
+    const alternate=await registry.teacherService.createTeacher({EmployeeCode:"CI-T2",FirstName:"Alternate",LastName:"Teacher",DepartmentIds:[department.DepartmentId],SubjectIds:[subject.SubjectId],IsActive:true});
+    const withCandidate=await operations.substituteSuggestions(session.AcademicSessionId,"2026-09-07",teacher.TeacherId);
+    assert.equal(withCandidate.lessons[0].candidates[0].TeacherId,alternate.TeacherId);
+    const duty=await operations.assignSubstitute({AcademicSessionId:session.AcademicSessionId,DutyDate:"2026-09-07",OriginalTeacherId:teacher.TeacherId,EntryId:withCandidate.lessons[0].entryId});
+    assert.ok(duty.DutyId);
+    assert.equal((await operations.listDuties(session.AcademicSessionId,alternate.TeacherId)).length,1);
+    await assert.rejects(operations.assignSubstitute({AcademicSessionId:session.AcademicSessionId,DutyDate:"2026-09-07",OriginalTeacherId:teacher.TeacherId,EntryId:withCandidate.lessons[0].entryId}),err=>err.status===409);
+    await operations.cancelDuty(duty.DutyId);
+    assert.equal((await operations.listDuties(session.AcademicSessionId)).length,0);
     await operations.cancelEvent(event.EventId);
     assert.equal((await operations.listEvents(session.AcademicSessionId)).length,0);
     await assert.rejects(operations.createEvent({AcademicSessionId:session.AcademicSessionId,EventDate:"2030-01-01",EventType:"Holiday",Title:"Out of session"}),err=>err.status===409);

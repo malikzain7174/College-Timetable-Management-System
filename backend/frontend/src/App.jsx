@@ -249,6 +249,16 @@ function TeacherCalendar({sessionId}) {
     return <section className="panel" style={{marginTop:24}}><h2>College notices and calendar</h2>{error?<p>{error}</p>:items.length?<ul>{items.map(item=><li key={item.EventId}>{item.EventDate}: {item.Title} ({item.EventType})</li>)}</ul>:<p>No events recorded.</p>}</section>;
 }
 
+function TeacherNotifications(){
+    const [data,setData]=useState(null),[error,setError]=useState("");
+    const [rev,setRev]=useState(0);
+    useEffect(()=>{let live=true;Promise.all([api.get(apiUrl("/api/auth/notifications")),api.get(apiUrl("/api/auth/duties"))]).then(([notices,duties])=>{if(live)setData({notices:notices.data.data,duties:duties.data.data});}).catch(()=>{if(live)setError("Unable to load notices and duties.");});return()=>{live=false;};},[rev]);
+    return <section className="panel" style={{marginTop:24}}><div className="panel-header"><h2>Schedule updates and substitute duties</h2><button type="button" onClick={()=>{setError("");setRev(n=>n+1);}}>Refresh</button></div>
+      {error?<p role="alert">{error}</p>:!data?<p role="status">Loading updates…</p>:<>{data.notices.map(n=><p key={n.VersionId}><strong>Published timetable</strong> · {n.SessionName} · Version #{n.VersionId}</p>)}
+      {data.duties.map(d=><p key={d.DutyId}><strong>{d.DutyDate} · {d.StartTime.slice(0,5)} · {d.SubjectName}</strong> · {d.SectionCodes} · Substitute: {d.SubstituteTeacherName}</p>)}
+      {!data.notices.length&&!data.duties.length&&<p>No published updates or assigned substitute duties.</p>}</>}
+    </section>;
+}
 function TeacherTimetable() {
     const [entries, setEntries] = useState(null);
     const [selected, setSelected] = useState("");
@@ -290,6 +300,7 @@ function TeacherTimetable() {
                     <TeacherCalendar key={selected} sessionId={selected}/>
                 </> : <p>You have no scheduled lessons.</p>
             )}
+            <TeacherNotifications/>
         </section>
     );
 }

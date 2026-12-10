@@ -1439,7 +1439,7 @@ const getEntryForEditorCell = useCallback(
 
 const handleDragStart = (event, entry) => {
 
-  if (!editTimetableMode || movingEntry) {
+  if (!editTimetableMode || movingEntry || entry.IsLocked) {
 
     event.preventDefault();
 
@@ -2208,7 +2208,7 @@ const handleDrop = async (
             </select>
           </label>
           <button type="button" className="tt-soft-btn" onClick={restoreVersion}
-            disabled={!selectedVersionId || busy || sessionLoading}>Restore Version</button>
+            disabled={!selectedVersionId || busy || sessionLoading || entries.some(row=>row.IsLocked)}>Restore Version</button>
         </div>
         {versionError && <p className="tt-feedback tt-feedback-error" role="alert">{versionError}</p>}
         <button type="button" className="tt-soft-btn" onClick={loadAudit} disabled={!selectedSession||busy}>View recent audit history</button>
@@ -3124,7 +3124,7 @@ const handleDrop = async (
                                 ]
                                   .filter(Boolean)
                                   .join(" ")}
-                                draggable={!busy}
+                                draggable={!busy&&!entry.IsLocked}
                                 onDragStart={(event) => handleDragStart(event, entry)}
                                 onDragEnd={handleDragEnd}
                                 title={
