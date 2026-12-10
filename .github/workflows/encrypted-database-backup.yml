@@ -1,0 +1,51 @@
+name: Encrypted database backup
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: timetable-database-backup
+  cancel-in-progress: false
+jobs:
+  encrypted-backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Create encrypted PostgreSQL dump
+        id: backup
+        env:
+          PGDATABASE: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$PGDATABASE" || -z "$BACKUP_PASSPHRASE" ]]; then
+            echo "::notice::Backup credentials are not configured; no database was accessed."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ${#BACKUP_PASSPHRASE} -lt 24 ]]; then
+            echo "::error::Use a randomly generated backup passphrase of at least 24 characters."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/encrypted-backup"
+          output="$RUNNER_TEMP/encrypted-backup/timetable.dump.gpg"
+          trap 'rm -f "$output"' ERR
+          # Only encrypted bytes are written to the runner filesystem.
+          docker run --rm -e PGDATABASE postgres:17 pg_dump --format=custom --no-owner --no-acl |
+            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 --output "$output" 3<<< "$BACKUP_PASSPHRASE"
+          # Verify decryption and the PostgreSQL archive structure without creating a plaintext file.
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --decrypt "$output" 3<<< "$BACKUP_PASSPHRASE" |
+            docker run --rm -i postgres:17 pg_restore --list >/dev/null
+          echo "created=true" >> "$GITHUB_OUTPUT"
+      - name: Retain encrypted archive
+        if: steps.backup.outputs.created == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: timetable-encrypted-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/encrypted-backup/timetable.dump.gpg
+          retention-days: 14
+          if-no-files-found: error

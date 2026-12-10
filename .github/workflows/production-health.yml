@@ -1,0 +1,20 @@
+name: Production health monitor
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check-public-endpoints:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check frontend and database health
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 --retry 2 https://fcsctimetable-ui.vercel.app/ -o /dev/null
+          curl --fail --silent --show-error --connect-timeout 10 --max-time 30 --retry 2 https://fcsctimetable-api.vercel.app/health |
+            jq -e '.status == "ok" and .database == "connected"' >/dev/null
+          echo "Frontend and database connectivity checks passed."
