@@ -23,6 +23,7 @@ import { getAllTeachers } from "./services/teacherService";
 import { getAllRooms } from "./services/roomService";
 import { getAllTimeSlots } from "./services/timeSlotService";
 import { getAllSectionSubjects } from "./services/sectionSubjectService";
+import { exportWorkbook } from "./services/reportExport";
 import { getConflictSummary, getFeasibility } from "./services/conflictService";
 
 const pages = [
@@ -281,7 +282,7 @@ function TeacherTimetable() {
     return (
         <section>
             <h1>My Timetable</h1>
-            {rows.length>0&&<div className="panel" style={{marginBottom:16}}><strong>{new Set(rows.map(row=>row.DayOfWeek+":"+row.TimeSlotId)).size} teaching periods this week</strong><p>Includes shared lectures only once per time slot.</p><button className="primary-action" type="button" onClick={()=>window.print()}>Print timetable</button></div>}
+            {rows.length>0&&<div className="panel" style={{marginBottom:16}}><strong>{new Set(rows.map(row=>row.DayOfWeek+":"+row.TimeSlotId)).size} teaching periods this week</strong><p>Includes shared lectures only once per time slot.</p><button className="primary-action" type="button" onClick={()=>window.print()}>Print timetable</button>{" "}<button className="primary-action" type="button" onClick={()=>exportWorkbook(["Day","Start","End","Section","Subject","Room"],rows.map(r=>[days[r.DayOfWeek],r.StartTime?.slice(0,5),r.EndTime?.slice(0,5),r.SectionCode,r.SubjectName,r.RoomNumber]),"my-timetable")}>Export Excel</button></div>}
             {error ? <p role="alert">{error}</p> : !entries ? <p role="status">Loading your timetable…</p> : (
                 rows.length ? <>
                     <label htmlFor="teacher-session">Academic session</label>{" "}

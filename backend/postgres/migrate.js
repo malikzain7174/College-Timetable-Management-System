@@ -12,7 +12,8 @@ const migrations = [
   "003_timetable_audit_trigger",
   "004_academic_calendar",
   "005_workspace_reliability",
-  "006_substitute_duties"
+  "006_substitute_duties",
+  "007_email_notifications"
 ];
 const baseTables = [
   "AcademicSessions", "Campuses", "ClassYears", "Departments", "PasswordResetTokens",

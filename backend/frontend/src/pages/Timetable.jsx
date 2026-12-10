@@ -15,6 +15,7 @@ import {
 import { Link } from "react-router-dom";
 import { getFeasibility } from "../services/conflictService";
 import { api, apiUrl } from "../config/api";
+import { exportWorkbook, exportPdf } from "../services/reportExport";
 import { getAllSections, getSectionLookups } from "../services/sectionService";
 
 import { getAllSectionSubjects } from "../services/sectionSubjectService";
@@ -177,6 +178,8 @@ function Timetable() {
   const [saving, setSaving] = useState(false);
 
   const [clearExisting, setClearExisting] = useState(false);
+  const [reportGroup,setReportGroup]=useState("SectionCode");
+  const [exporting,setExporting]=useState(false);
 
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [versions, setVersions] = useState([]);
@@ -186,6 +189,7 @@ function Timetable() {
   const [versionRevision, setVersionRevision] = useState(0);
   const [auditRows,setAuditRows]=useState(null);
   const [auditError,setAuditError]=useState("");
+  const [emailReport,setEmailReport]=useState(null);
 
 
   // Drag & Drop timetable editor state
@@ -1319,6 +1323,16 @@ function Timetable() {
     }
   };
 
+  const loadEmailReport=async()=>{
+    try{const {data}=await api.get(apiUrl("/api/timetable-versions/"+selectedSession+"/email"));setEmailReport({session:String(selectedSession),...data.data});}
+    catch(error){setVersionError(error.response?.data?.message||"Unable to load email options.");}
+  };
+  const sendEmail=async recipient=>{
+    if(!window.confirm("Send a timetable update email to "+recipient.TeacherName+"?"))return;
+    setVersionBusy(true);setVersionError("");
+    try{await api.post(apiUrl("/api/timetable-versions/"+selectedSession+"/email"),{TeacherId:recipient.TeacherId,VersionId:emailReport.version.VersionId});setNotice("Email accepted by provider.");await loadEmailReport();}
+    catch(error){setVersionError(error.response?.data?.message||"Email request failed.");}finally{setVersionBusy(false);}
+  };
   const loadAudit = async () => {
     setAuditError("");
     try { const {data}=await api.get(apiUrl("/api/timetable-audit/"+selectedSession),{params:{limit:100}});
@@ -1365,6 +1379,21 @@ function Timetable() {
     }
   };
 
+  const exportFormattedReport = async format => {
+    if(!entries.length||exporting)return;
+    setExporting(true);setOperationError("");
+    try{
+      const titles=["Section","Subject","Teacher","Day","Start","End","Room","Campus"];
+      const sectionById=new Map(sections.map(row=>[Number(row.SectionId),row]));
+      const rows=entries.map(row=>({...row,CampusName:sectionById.get(Number(row.SectionId))?.CampusName||String(row.CampusId||"")}));
+      rows.sort((a,b)=>String(a[reportGroup]||"").localeCompare(String(b[reportGroup]||""))||a.DayOfWeek-b.DayOfWeek||String(a.StartTime).localeCompare(String(b.StartTime)));
+      const cells=rows.map(row=>[row.SectionCode,row.SubjectName,row.TeacherName,DAYS[row.DayOfWeek],formatTime(row.StartTime),formatTime(row.EndTime),row.RoomNumber,row.CampusName]);
+      const label={SectionCode:"Class-wise",TeacherName:"Teacher-wise",RoomNumber:"Room-wise",CampusName:"Campus-wise"}[reportGroup];
+      const name="FCSC-timetable-"+selectedSession+"-"+label.toLowerCase();
+      if(format==="xlsx")exportWorkbook(titles,cells,name);
+      else await exportPdf(titles,cells,"Federal College of Science & Commerce",label+" timetable · "+sessionName,name);
+    }catch(error){setOperationError(error.message||"Unable to export report.");}finally{setExporting(false);}
+  };
   const exportTimetableCsv = () => {
     if (!entries.length || !selectedSession) return;
     const columns = [
@@ -2014,6 +2043,15 @@ const handleDrop = async (
             Export CSV
           </button>
 
+          <div className="report-export-control">
+            <label htmlFor="report-group">Report order</label>
+            <select id="report-group" value={reportGroup} onChange={e=>setReportGroup(e.target.value)} disabled={exporting}>
+              <option value="SectionCode">Class-wise</option><option value="TeacherName">Teacher-wise</option>
+              <option value="RoomNumber">Room-wise</option><option value="CampusName">Campus-wise</option>
+            </select>
+            <button type="button" className="tt-soft-btn" onClick={()=>exportFormattedReport("xlsx")} disabled={!entries.length||exporting||busy}>Export Excel</button>
+            <button type="button" className="tt-soft-btn" onClick={()=>exportFormattedReport("pdf")} disabled={!entries.length||exporting||busy}>{exporting?"Preparing…":"Export PDF"}</button>
+          </div>
           <button type="button" className="tt-add-btn" onClick={handleAdd} disabled={!selectedSession || busy || loading || !!baseError}>
 
             + Manual Entry
@@ -2212,6 +2250,12 @@ const handleDrop = async (
         </div>
         {versionError && <p className="tt-feedback tt-feedback-error" role="alert">{versionError}</p>}
         <button type="button" className="tt-soft-btn" onClick={loadAudit} disabled={!selectedSession||busy}>View recent audit history</button>
+        <button type="button" className="tt-soft-btn" onClick={loadEmailReport} disabled={!selectedSession||busy}>Publication email</button>
+        {emailReport?.session===String(selectedSession)&&<div className="panel" style={{marginTop:12}}><h3>Publication email notifications</h3>
+          {!emailReport.configured&&<p>Email sending is not configured. In-app notices are available.</p>}
+          {!emailReport.version?<p>Publish a validated timetable first.</p>:<><p>Published version #{emailReport.version.VersionId}. Each message is sent only after your confirmation.</p>
+          <div className="tt-table-wrapper"><table><thead><tr><th>Teacher</th><th>Email availability</th><th>Status</th><th>Action</th></tr></thead><tbody>{emailReport.recipients.map(r=><tr key={r.TeacherId}><td>{r.TeacherName}</td><td>{r.HasEmail?"Available":"Missing"}</td><td>{r.Status}</td><td><button type="button" className="tt-soft-btn" disabled={busy||!emailReport.configured||!r.HasEmail||!["Not sent","Failed"].includes(r.Status)} onClick={()=>sendEmail(r)}>Send notice</button></td></tr>)}</tbody></table></div></>}
+        </div>}
         {auditError&&<p role="alert">{auditError}</p>}
         {auditRows?.session===String(selectedSession)&&<div className="tt-table-wrapper"><table><thead><tr><th>Change</th><th>Entry</th><th>Editor</th><th>Date/time</th></tr></thead><tbody>{auditRows.history.map(row=><tr key={row.AuditId}><td>{row.ChangeType}</td><td>#{row.TimetableEntryId}</td><td>{row.ActorUsername||"Database / unknown"}</td><td>{new Date(row.ChangedAtUtc).toLocaleString()}</td></tr>)}</tbody></table></div>}
       </section>

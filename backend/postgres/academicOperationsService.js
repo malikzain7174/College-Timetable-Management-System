@@ -43,8 +43,17 @@ async function createEvent(body={}){
   });
 }
 async function cancelEvent(id){
-  const {rowCount}=await getPgPool().query('UPDATE "AcademicEvents" SET "IsActive"=false WHERE "EventId"=$1 AND "IsActive"',[positiveId(id,"event")]);
-  if(!rowCount)throw new HttpError(404,"Active event not found.");
+  const key=positiveId(id,"event");
+  const {rows:[event]}=await getPgPool().query('SELECT "AcademicSessionId" FROM "AcademicEvents" WHERE "EventId"=$1 AND "IsActive"',[key]);
+  if(!event)throw new HttpError(404,"Active event not found.");
+  await withPgAdvisoryLock("timetable:session:"+event.AcademicSessionId,async db=>{
+    const {rows:[linked]}=await db.query(`SELECT 1 FROM "AcademicEvents" e JOIN "SubstituteDuties" d
+      ON d."AcademicSessionId"=e."AcademicSessionId" AND d."DutyDate"=e."EventDate" AND d."OriginalTeacherId"=e."TeacherId"
+      WHERE e."EventId"=$1 AND e."EventType"='TeacherLeave' AND d."IsActive" LIMIT 1`,[key]);
+    if(linked)throw new HttpError(409,"Cancel the active substitute duties before cancelling this leave.");
+    const {rowCount}=await db.query('UPDATE "AcademicEvents" SET "IsActive"=false WHERE "EventId"=$1 AND "IsActive"',[key]);
+    if(!rowCount)throw new HttpError(404,"Active event not found.");
+  });
 }
 async function substituteSuggestions(sessionId,date,absentTeacher,db=getPgPool()){
   sessionId=positiveId(sessionId,"academic session");

@@ -34,3 +34,5 @@
 @media(max-width:420px){.main-content .stats-grid{grid-template-columns:1fr}.main-content .quick-actions{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.app *{scroll-behavior:auto!important;transition:none!important}}
 @media print{.skip-link,.workspace-account,.sidebar,.mobile-header,.main-content button,.operations-session{display:none!important}.app .main-content{margin:0!important;padding:0!important;width:100%!important;background:white!important}.main-content .panel{box-shadow:none}.main-content .teacher-timetable-table{overflow:visible}.main-content .teacher-timetable-table table{min-width:0;width:100%}}
+
+.report-export-control{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 10px;border:1px solid #dce4f1;background:white;border-radius:12px}.report-export-control label{font-size:12px;font-weight:650;color:#52637f}.report-export-control select{min-height:36px;padding:7px 8px;border:1px solid #dce4f1;color:#172642;background:white}.tt-hero-actions{flex-wrap:wrap}.tt-hero-copy{min-width:0}@media(max-width:700px){.report-export-control{width:100%;justify-content:flex-start}}

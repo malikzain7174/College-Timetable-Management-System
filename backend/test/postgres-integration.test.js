@@ -105,6 +105,11 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const published = await versions.saveVersion(session.AcademicSessionId, "Published", "CI Published");
     assert.equal(published.Status, "Published");
     assert.equal((await versions.getPublishedVersion(session.AcademicSessionId)).entries.length, 1);
+    const publicationEmail=require("../postgres/publicationEmailService");
+    const emailList=await publicationEmail.listRecipients(session.AcademicSessionId);
+    assert.equal(emailList.version.VersionId,published.VersionId);
+    assert.equal(emailList.recipients.length,1);
+    assert.equal(emailList.configured,false);
     assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);
     const cleared = await registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId);
     assert.ok(cleared.backupVersionId);

@@ -10,4 +10,12 @@ router.post("/:academicSessionId/draft", controller.saveDraft);
 router.post("/:academicSessionId/publish", controller.publish);
 router.post("/:academicSessionId/restore/:versionId", controller.restore);
 
+router.get("/:academicSessionId/email",async(req,res)=>{
+ if(process.env.DB_PROVIDER!=="postgres")throw new (require("../lib/httpError").HttpError)(501,"Email notifications require PostgreSQL.");
+ res.json({data:await require("../postgres/publicationEmailService").listRecipients(req.params.academicSessionId)});
+});
+router.post("/:academicSessionId/email",async(req,res)=>{
+ if(process.env.DB_PROVIDER!=="postgres")throw new (require("../lib/httpError").HttpError)(501,"Email notifications require PostgreSQL.");
+ res.json({data:await require("../postgres/publicationEmailService").sendPublicationEmail(req.params.academicSessionId,req.body?.TeacherId,req.body?.VersionId)});
+});
 module.exports = router;
