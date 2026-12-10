@@ -640,7 +640,8 @@ function Timetable() {
 
             roomNumber: entry.RoomNumber,
 
-            classType: entry.ClassType
+            classType: entry.ClassType,
+            parallel:entry.Notes==="Parallel elective"
 
           });
 
@@ -3284,6 +3285,7 @@ const handleDrop = async (
 
 
 
+                                        {item.parallel&&<small style={{color:"#1958e6",fontWeight:700}}>Parallel elective</small>}
                                         <small>{item.teacherName}</small>
 
 
