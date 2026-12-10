@@ -3530,6 +3530,17 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
           attempts++;
           // Compare all existing bounded candidates for workload quality.
         }
+        const exact=await require("./cpSatScheduler").solveExact({tasks,data,reservedEntries,timeSlots,rooms,academicSessionId});
+        let exactUsed=false;
+        if(exact.entries){
+          const report=evaluateSchedule(data,[...reservedEntries,...exact.entries]);
+          const missing=report.missingAssignments.reduce((n,row)=>n+row.requiredHours-row.scheduledHours,0);
+          const score=[report.totalConflicts,missing,qualityScore([...reservedEntries,...exact.entries],timeSlots),-exact.entries.length];
+          // Never adopt an invalid or lower-quality solver result.
+          if(report.isValid&&(!best.result.isValid||score[2]<=best.score[2])){
+            best={candidates:exact.entries,result:report,score};exactUsed=true;
+          }
+        }
         const {candidates,result}=best;
         const fingerprint = createHash("sha256").update(JSON.stringify({
             academicSessionId, clearExisting, saved: data.entries, candidates, rules, rooms, timeSlots, result
@@ -3537,7 +3548,7 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         const response = {
             ...result, academicSessionId, totalGenerated: candidates.length, taskCount: tasks.length,
             unscheduledCount: result.missingAssignments.length, unscheduled: result.missingAssignments,
-            attempts, optimizationCost:best.score[2], preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
+            attempts, optimizationCost:best.score[2], optimizationEngine:exactUsed?"CP-SAT":"Heuristic", cpSatStatus:exact.status, preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
             previewFingerprint: fingerprint, entries: candidates
         };
         if (previewOnly) return response;
