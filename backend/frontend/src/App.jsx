@@ -1,4 +1,5 @@
 import "./App.css";
+import "./Workspace.css";
 import { useEffect, useState } from "react";
 import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
 
@@ -22,6 +23,7 @@ import { getAllTeachers } from "./services/teacherService";
 import { getAllRooms } from "./services/roomService";
 import { getAllTimeSlots } from "./services/timeSlotService";
 import { getAllSectionSubjects } from "./services/sectionSubjectService";
+import { exportWorkbook } from "./services/reportExport";
 import { getConflictSummary, getFeasibility } from "./services/conflictService";
 
 const pages = [
@@ -248,6 +250,16 @@ function TeacherCalendar({sessionId}) {
     return <section className="panel" style={{marginTop:24}}><h2>College notices and calendar</h2>{error?<p>{error}</p>:items.length?<ul>{items.map(item=><li key={item.EventId}>{item.EventDate}: {item.Title} ({item.EventType})</li>)}</ul>:<p>No events recorded.</p>}</section>;
 }
 
+function TeacherNotifications(){
+    const [data,setData]=useState(null),[error,setError]=useState("");
+    const [rev,setRev]=useState(0);
+    useEffect(()=>{let live=true;Promise.all([api.get(apiUrl("/api/auth/notifications")),api.get(apiUrl("/api/auth/duties"))]).then(([notices,duties])=>{if(live)setData({notices:notices.data.data,duties:duties.data.data});}).catch(()=>{if(live)setError("Unable to load notices and duties.");});return()=>{live=false;};},[rev]);
+    return <section className="panel" style={{marginTop:24}}><div className="panel-header"><h2>Schedule updates and substitute duties</h2><button type="button" onClick={()=>{setError("");setRev(n=>n+1);}}>Refresh</button></div>
+      {error?<p role="alert">{error}</p>:!data?<p role="status">Loading updates…</p>:<>{data.notices.map(n=><p key={n.VersionId}><strong>Published timetable</strong> · {n.SessionName} · Version #{n.VersionId}</p>)}
+      {data.duties.map(d=><p key={d.DutyId}><strong>{d.DutyDate} · {d.StartTime.slice(0,5)} · {d.SubjectName}</strong> · {d.SectionCodes} · Substitute: {d.SubstituteTeacherName}</p>)}
+      {!data.notices.length&&!data.duties.length&&<p>No published updates or assigned substitute duties.</p>}</>}
+    </section>;
+}
 function TeacherTimetable() {
     const [entries, setEntries] = useState(null);
     const [selected, setSelected] = useState("");
@@ -270,7 +282,7 @@ function TeacherTimetable() {
     return (
         <section>
             <h1>My Timetable</h1>
-            {rows.length>0&&<div className="panel" style={{marginBottom:16}}><strong>{new Set(rows.map(row=>row.DayOfWeek+":"+row.TimeSlotId)).size} teaching periods this week</strong><p>Includes shared lectures only once per time slot.</p><button className="primary-action" type="button" onClick={()=>window.print()}>Print timetable</button></div>}
+            {rows.length>0&&<div className="panel" style={{marginBottom:16}}><strong>{new Set(rows.map(row=>row.DayOfWeek+":"+row.TimeSlotId)).size} teaching periods this week</strong><p>Includes shared lectures only once per time slot.</p><button className="primary-action" type="button" onClick={()=>window.print()}>Print timetable</button>{" "}<button className="primary-action" type="button" onClick={()=>exportWorkbook(["Day","Start","End","Section","Subject","Room"],rows.map(r=>[days[r.DayOfWeek],r.StartTime?.slice(0,5),r.EndTime?.slice(0,5),r.SectionCode,r.SubjectName,r.RoomNumber]),"my-timetable")}>Export Excel</button></div>}
             {error ? <p role="alert">{error}</p> : !entries ? <p role="status">Loading your timetable…</p> : (
                 rows.length ? <>
                     <label htmlFor="teacher-session">Academic session</label>{" "}
@@ -289,10 +301,26 @@ function TeacherTimetable() {
                     <TeacherCalendar key={selected} sessionId={selected}/>
                 </> : <p>You have no scheduled lessons.</p>
             )}
+            <TeacherNotifications/>
         </section>
     );
 }
 
+function WorkspaceNotifications(){
+    const [items,setItems]=useState([]);
+    useEffect(()=>{
+      let nextId=0;
+      const timers=new Map();
+      const listener=event=>{
+        const id=++nextId;
+        setItems(previous=>[...previous.slice(-3),{id,message:event.detail}]);
+        timers.set(id,setTimeout(()=>{setItems(previous=>previous.filter(item=>item.id!==id));timers.delete(id);},9000));
+      };
+      window.addEventListener("timetable-notification",listener);
+      return()=>{window.removeEventListener("timetable-notification",listener);for(const timer of timers.values())clearTimeout(timer);};
+    },[]);
+    return <div className="workspace-notifications" aria-live="polite" aria-atomic="false">{items.map(item=><div className="workspace-toast" key={item.id}><span>{item.message}</span><button type="button" aria-label="Dismiss notification" onClick={()=>setItems(previous=>previous.filter(current=>current.id!==item.id))}>×</button></div>)}</div>;
+}
 function Workspace({ user, onSignOut }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const admin = user.role === "Admin";
@@ -301,6 +329,8 @@ function Workspace({ user, onSignOut }) {
 
     return (
         <div className="app" onKeyDown={event => { if (event.key === "Escape") closeMenu(); }}>
+            <a className="skip-link" href="#workspace-content">Skip to main content</a>
+            <WorkspaceNotifications/>
             <header className="mobile-header">
                 <Link to="/" onClick={closeMenu}>College Timetable</Link>
                 <button type="button" aria-controls="workspace-nav" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
@@ -311,13 +341,15 @@ function Workspace({ user, onSignOut }) {
                 <div className="logo"><h2>College</h2><span>Timetable System</span></div>
                 <nav aria-label="Main navigation">
                     <NavLink to="/" end className={linkClass} onClick={closeMenu}>{admin ? "🏠 Dashboard" : "📅 My Timetable"}</NavLink>
-                    {admin && pages.map(([path, label, icon]) => (
-                        <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>
-                    ))}
+                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules"]],["Operations",["/academic-operations","/teacher-accounts"]]].map(([group,paths])=>
+                       <div className="nav-group" key={group}><span className="nav-group-label">{group}</span>{paths.map(path=>{
+                         const [,label,icon]=pages.find(item=>item[0]===path);
+                         return <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>;
+                       })}</div>)}
                 </nav>
-                <button type="button" className="sidebar-signout" onClick={onSignOut}>Sign out</button>
+                <div className="workspace-account"><span>{user.username}</span><small>{admin?"Administrator":"Teacher"}</small><button type="button" className="sidebar-signout" onClick={onSignOut}>Sign out</button></div>
             </aside>
-            <main className="main-content">
+            <main className="main-content" id="workspace-content" tabIndex={-1}>
                 <Routes>
                     <Route path="/" element={admin ? <Dashboard user={user} /> : <TeacherTimetable />} />
                     {admin && pages.map(([path, , , Page]) => <Route key={path} path={path} element={<Page />} />)}

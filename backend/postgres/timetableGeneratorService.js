@@ -5,7 +5,7 @@ const { getSchedulingData, listEntries } = require("./timetableData");
 const { clearEntries, insertEntries, withTimetableLock } = require("./timetableEntryService");
 const {
     activeAssignments, assignmentProblem, evaluateSchedule, overlapping, passesConfigurableRules,
-    placedPeriods, requiresLab
+    placedPeriods, requiresLab, lectureKey
 } = require("../services/schedulingConstraints");
 
 const hasSectionConflict = (entries, sectionId, timeSlotId) => {
@@ -3475,7 +3475,8 @@ const validateArrangementRooms = (
 async function generateTimetable({ academicSessionId, clearExisting, previewOnly, previewFingerprint }) {
     return withTimetableLock(academicSessionId, async db => {
         const data = await getSchedulingData(academicSessionId, db);
-        const reservedEntries = clearExisting ? [] : data.entries;
+        const lockedKeys = new Set(data.entries.filter(row=>row.IsLocked).map(lectureKey));
+        const reservedEntries = clearExisting ? data.entries.filter(row=>lockedKeys.has(lectureKey(row))) : data.entries;
         const counts = placedPeriods(reservedEntries);
         const assignments = new Map(data.assignments.map(row => [row.SectionSubjectId, row]));
         const subjects = activeAssignments(data.assignments)
@@ -3499,30 +3500,38 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         }
 
         const tasks = buildTasks(subjects, rules);
-        const generatedEntries = [];
-        for (const task of tasks) {
-            const schedule = task.type === "ParallelBioMath" ? scheduleParallelBioMathTask : scheduleTask;
-            if (timeSlots.length && rooms.length) {
-                schedule({ task, timeSlots, rooms, reservedEntries, generatedEntries, academicSessionId, rules });
-            }
-        }
-
         const slotsById = new Map(timeSlots.map(slot => [slot.TimeSlotId, slot]));
         const roomsById = new Map(rooms.map(room => [room.RoomId, room]));
-        const candidates = generatedEntries.map(entry => ({
-            ...assignments.get(entry.SectionSubjectId),
-            ...slotsById.get(entry.TimeSlotId),
-            ...entry,
-            RoomName: roomsById.get(entry.RoomId)?.RoomName,
-            RoomNumber: roomsById.get(entry.RoomId)?.RoomNumber
-        }));
-        const result = evaluateSchedule(data, [...reservedEntries, ...candidates]);
+        // Deterministic bounded multi-start search using the existing constraint-aware scheduler.
+        // Keep the existing prioritized order as the first candidate, then vary order if incomplete.
+        const orders=[tasks, [...tasks].reverse(), [...tasks.filter((_,i)=>i%2===0),...tasks.filter((_,i)=>i%2===1)]];
+        let best=null;
+        let attempts=0;
+        for(const order of orders){
+          const generatedEntries=[];
+          for(const task of order){
+            const schedule=task.type==="ParallelBioMath"?scheduleParallelBioMathTask:scheduleTask;
+            if(timeSlots.length&&rooms.length)schedule({task,timeSlots,rooms,reservedEntries,generatedEntries,academicSessionId,rules});
+          }
+          const candidateRows=generatedEntries.map(entry=>({
+            ...assignments.get(entry.SectionSubjectId),...slotsById.get(entry.TimeSlotId),...entry,
+            RoomName:roomsById.get(entry.RoomId)?.RoomName,RoomNumber:roomsById.get(entry.RoomId)?.RoomNumber
+          }));
+          const report=evaluateSchedule(data,[...reservedEntries,...candidateRows]);
+          const missing=report.missingAssignments.reduce((n,row)=>n+row.requiredHours-row.scheduledHours,0);
+          const score=[report.totalConflicts,missing,-candidateRows.length];
+          if(!best||score.some((n,i)=>n<best.score[i]&&score.slice(0,i).every((v,j)=>v===best.score[j])))best={candidates:candidateRows,result:report,score};
+          attempts++;
+          if(report.isValid)break;
+        }
+        const {candidates,result}=best;
         const fingerprint = createHash("sha256").update(JSON.stringify({
             academicSessionId, clearExisting, saved: data.entries, candidates, rules, rooms, timeSlots, result
         })).digest("hex");
         const response = {
             ...result, academicSessionId, totalGenerated: candidates.length, taskCount: tasks.length,
             unscheduledCount: result.missingAssignments.length, unscheduled: result.missingAssignments,
+            attempts, preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
             previewFingerprint: fingerprint, entries: candidates
         };
         if (previewOnly) return response;
@@ -3536,7 +3545,7 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         if (clearExisting && data.entries.length && !previewFingerprint) {
             throw new HttpError(409, "Preview the replacement and confirm it before saving.");
         }
-        if (clearExisting) await clearEntries(db, academicSessionId);
+        if (clearExisting) await clearEntries(db, academicSessionId, {preserveLocked:true});
         await insertEntries(db, candidates);
         return response;
     });

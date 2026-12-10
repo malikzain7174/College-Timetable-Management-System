@@ -15,7 +15,8 @@ const limitSignIn = rateLimit({
     message: { message: "Too many sign-in attempts. Try again in a few minutes." }
 });
 
-router.post("/login", limitSignIn, async (req, res) => {
+const loginLimiter = process.env.DB_PROVIDER === "postgres" ? require("../postgres/loginThrottle").persistentLoginLimit : limitSignIn;
+router.post("/login", loginLimiter, async (req, res) => {
     res.set("Cache-Control", "no-store");
     const { username, password } = req.body || {};
     res.json(await auth.signIn(username, password));
@@ -38,5 +39,23 @@ router.get("/calendar/:sessionId", requireSession, async (req,res)=>{
     if(process.env.DB_PROVIDER!=="postgres")throw new HttpError(501,"Calendar requires PostgreSQL.");
     const {listEvents}=require("../postgres/academicOperationsService");
     res.json({data:await listEvents(req.params.sessionId,req.user.teacherId)});
+});
+router.get("/duties",requireSession,async(req,res)=>{
+    if(req.user.role!=="Teacher")throw new HttpError(403,"Teacher access is required.");
+    if(process.env.DB_PROVIDER!=="postgres")throw new HttpError(501,"Substitute duties require PostgreSQL.");
+    const {listDuties}=require("../postgres/academicOperationsService");
+    res.json({data:await listDuties(null,req.user.teacherId)});
+});
+router.get("/notifications",requireSession,async(req,res)=>{
+    if(req.user.role!=="Teacher")throw new HttpError(403,"Teacher access is required.");
+    if(process.env.DB_PROVIDER!=="postgres")throw new HttpError(501,"Notifications require PostgreSQL.");
+    const {getPgPool}=require("../postgres/client");
+    const {rows}=await getPgPool().query(`
+      SELECT v."VersionId",a."SessionName",v."PublishedAtUtc",v."Label"
+      FROM "TimetableVersions" v JOIN "AcademicSessions" a USING("AcademicSessionId")
+      WHERE v."Status"='Published' AND EXISTS(SELECT 1 FROM jsonb_array_elements(v."EntriesJson") e
+        WHERE e->>'TeacherId'=$1::text) ORDER BY v."PublishedAtUtc" DESC LIMIT 20
+    `,[req.user.teacherId]);
+    res.json({data:rows});
 });
 module.exports = router;

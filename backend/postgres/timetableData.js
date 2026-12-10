@@ -17,7 +17,7 @@ const groupJoin=`
 const selectEntries=`
  SELECT te."TimetableEntryId",te."SectionSubjectId",te."TeacherId",te."RoomId",
    te."TimeSlotId",te."AcademicSessionId",te."ClassType",te."Notes",
-   te."CreatedAt",te."UpdatedAt",ss."SectionId",ss."SubjectId",
+   te."CreatedAt",te."UpdatedAt",te."IsLocked",ss."SectionId",ss."SubjectId",
    ss."TeacherId" AS "AssignedTeacherId",ss."WeeklyHours",ss."IsActive" AS "AssignmentIsActive",
    s."AcademicSessionId" AS "SectionSessionId",s."CampusId",s."ClassYearId",s."DefaultRoomId",
    s."SectionCode",s."SectionName",s."StudentCount",s."IsActive" AS "SectionIsActive",

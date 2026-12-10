@@ -79,6 +79,16 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     });
     assert.equal(saved.affectedRows, 1);
     assert.equal((await registry.timetableEntryService.getTimetableEntriesBySession(session.AcademicSessionId)).length, 1);
+    await registry.timetableEntryService.setLectureLock(saved.data.TimetableEntryId,true);
+    assert.equal((await registry.timetableEntryService.getTimetableEntryById(saved.data.TimetableEntryId)).IsLocked,true);
+    await assert.rejects(registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId),err=>err.status===409);
+    await assert.rejects(registry.timetableEntryService.deleteTimetableEntry(saved.data.TimetableEntryId),err=>err.status===409);
+    const lockedPreview=await registry.timetableGeneratorService.generateTimetable({academicSessionId:session.AcademicSessionId,clearExisting:true,previewOnly:true});
+    assert.equal(lockedPreview.preservedLockedRows,1);
+    assert.equal(lockedPreview.totalGenerated,0);
+    await registry.timetableGeneratorService.generateTimetable({academicSessionId:session.AcademicSessionId,clearExisting:true,previewOnly:false,previewFingerprint:lockedPreview.previewFingerprint});
+    assert.equal((await registry.timetableEntryService.getTimetableEntryById(saved.data.TimetableEntryId)).IsLocked,true);
+    await registry.timetableEntryService.setLectureLock(saved.data.TimetableEntryId,false);
     const preview = await registry.timetableGeneratorService.generateTimetable({
       academicSessionId: session.AcademicSessionId,
       clearExisting: false,
@@ -95,6 +105,11 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const published = await versions.saveVersion(session.AcademicSessionId, "Published", "CI Published");
     assert.equal(published.Status, "Published");
     assert.equal((await versions.getPublishedVersion(session.AcademicSessionId)).entries.length, 1);
+    const publicationEmail=require("../postgres/publicationEmailService");
+    const emailList=await publicationEmail.listRecipients(session.AcademicSessionId);
+    assert.equal(emailList.version.VersionId,published.VersionId);
+    assert.equal(emailList.recipients.length,1);
+    assert.equal(emailList.configured,false);
     assert.equal((await getTeacherVisibleTimetable(teacher.TeacherId)).length, 1);
     const cleared = await registry.timetableGeneratorService.deleteGeneratedTimetable(session.AcademicSessionId);
     assert.ok(cleared.backupVersionId);
@@ -114,6 +129,15 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const suggestions = await operations.substituteSuggestions(session.AcademicSessionId,"2026-09-07",teacher.TeacherId);
     assert.equal(suggestions.lessons.length,1);
     assert.equal(suggestions.lessons[0].candidates.length,0);
+    const alternate=await registry.teacherService.createTeacher({EmployeeCode:"CI-T2",FirstName:"Alternate",LastName:"Teacher",DepartmentIds:[department.DepartmentId],SubjectIds:[subject.SubjectId],IsActive:true});
+    const withCandidate=await operations.substituteSuggestions(session.AcademicSessionId,"2026-09-07",teacher.TeacherId);
+    assert.equal(withCandidate.lessons[0].candidates[0].TeacherId,alternate.TeacherId);
+    const duty=await operations.assignSubstitute({AcademicSessionId:session.AcademicSessionId,DutyDate:"2026-09-07",OriginalTeacherId:teacher.TeacherId,EntryId:withCandidate.lessons[0].entryId});
+    assert.ok(duty.DutyId);
+    assert.equal((await operations.listDuties(session.AcademicSessionId,alternate.TeacherId)).length,1);
+    await assert.rejects(operations.assignSubstitute({AcademicSessionId:session.AcademicSessionId,DutyDate:"2026-09-07",OriginalTeacherId:teacher.TeacherId,EntryId:withCandidate.lessons[0].entryId}),err=>err.status===409);
+    await operations.cancelDuty(duty.DutyId);
+    assert.equal((await operations.listDuties(session.AcademicSessionId)).length,0);
     await operations.cancelEvent(event.EventId);
     assert.equal((await operations.listEvents(session.AcademicSessionId)).length,0);
     await assert.rejects(operations.createEvent({AcademicSessionId:session.AcademicSessionId,EventDate:"2030-01-01",EventType:"Holiday",Title:"Out of session"}),err=>err.status===409);

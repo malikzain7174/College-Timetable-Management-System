@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import { useCallback, useEffect, useState } from "react";
@@ -96,7 +97,7 @@ function Subjects() {
                 error
             );
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to load subjects and departments."
             );
@@ -232,7 +233,7 @@ function Subjects() {
 
         if (!formData.SubjectCode.trim()) {
 
-            alert("Subject Code is required.");
+            notify("Subject Code is required.");
 
             return false;
         }
@@ -240,7 +241,7 @@ function Subjects() {
 
         if (!formData.SubjectName.trim()) {
 
-            alert("Subject Name is required.");
+            notify("Subject Name is required.");
 
             return false;
         }
@@ -248,7 +249,7 @@ function Subjects() {
 
         if (!formData.DepartmentId) {
 
-            alert("Please select a department.");
+            notify("Please select a department.");
 
             return false;
         }
@@ -259,7 +260,7 @@ function Subjects() {
             Number(formData.CreditHours) < 0
         ) {
 
-            alert("Please enter valid Credit Hours.");
+            notify("Please enter valid Credit Hours.");
 
             return false;
         }
@@ -270,7 +271,7 @@ function Subjects() {
             Number(formData.WeeklyHours) < 0
         ) {
 
-            alert("Please enter valid Weekly Hours.");
+            notify("Please enter valid Weekly Hours.");
 
             return false;
         }
@@ -331,7 +332,7 @@ function Subjects() {
                     subjectData
                 );
 
-                alert(
+                notify(
                     "Subject updated successfully."
                 );
 
@@ -341,7 +342,7 @@ function Subjects() {
                     subjectData
                 );
 
-                alert(
+                notify(
                     "Subject added successfully."
                 );
             }
@@ -358,7 +359,7 @@ function Subjects() {
                 error
             );
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to save subject."
             );
@@ -394,7 +395,7 @@ function Subjects() {
 
             await deleteSubject(id);
 
-            alert(
+            notify(
                 "Subject deleted successfully."
             );
 
@@ -407,7 +408,7 @@ function Subjects() {
                 error
             );
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to delete subject. It may be used by another module."
             );

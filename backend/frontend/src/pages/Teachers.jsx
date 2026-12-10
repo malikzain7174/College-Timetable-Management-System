@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
     useEffect,
     useMemo,
@@ -182,7 +183,7 @@ function Teachers() {
 
                 if (!cancelled) {
 
-                    alert(
+                    notify(
                         error.response
                             ?.data
                             ?.message ||
@@ -543,7 +544,7 @@ function Teachers() {
                 .trim()
         ) {
 
-            alert(
+            notify(
                 "Employee Code is required."
             );
 
@@ -556,7 +557,7 @@ function Teachers() {
                 .trim()
         ) {
 
-            alert(
+            notify(
                 "First Name is required."
             );
 
@@ -568,7 +569,7 @@ function Teachers() {
             departmentIds.length === 0
         ) {
 
-            alert(
+            notify(
                 "Please select at least one department."
             );
 
@@ -580,7 +581,7 @@ function Teachers() {
             subjectIds.length === 0
         ) {
 
-            alert(
+            notify(
                 "Please select at least one subject."
             );
 
@@ -596,7 +597,7 @@ function Teachers() {
                 )
         ) {
 
-            alert(
+            notify(
                 "Please enter a valid email address."
             );
 
@@ -685,7 +686,7 @@ function Teachers() {
                     );
 
 
-                    alert(
+                    notify(
                         "Teacher updated successfully."
                     );
 
@@ -696,7 +697,7 @@ function Teachers() {
                     );
 
 
-                    alert(
+                    notify(
                         "Teacher added successfully."
                     );
                 }
@@ -716,7 +717,7 @@ function Teachers() {
                 );
 
 
-                alert(
+                notify(
                     error.response
                         ?.data
                         ?.message ||
@@ -762,7 +763,7 @@ function Teachers() {
                     );
 
 
-                alert(
+                notify(
                     result.message ||
                     "Teacher processed successfully."
                 );
@@ -779,7 +780,7 @@ function Teachers() {
                 );
 
 
-                alert(
+                notify(
                     error.response
                         ?.data
                         ?.message ||
@@ -1283,12 +1284,12 @@ function Teachers() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="teachers-field-1">
                                     Employee Code *
                                 </label>
 
 
-                                <input
+                                <input id="teachers-field-1"
                                     type="text"
                                     name="EmployeeCode"
                                     value={
@@ -1313,12 +1314,12 @@ function Teachers() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="teachers-field-2">
                                     First Name *
                                 </label>
 
 
-                                <input
+                                <input id="teachers-field-2"
                                     type="text"
                                     name="FirstName"
                                     value={
@@ -1343,12 +1344,12 @@ function Teachers() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="teachers-field-3">
                                     Last Name
                                 </label>
 
 
-                                <input
+                                <input id="teachers-field-3"
                                     type="text"
                                     name="LastName"
                                     value={
@@ -1372,12 +1373,12 @@ function Teachers() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="teachers-field-4">
                                     Email
                                 </label>
 
 
-                                <input
+                                <input id="teachers-field-4"
                                     type="email"
                                     name="Email"
                                     value={
@@ -1401,12 +1402,12 @@ function Teachers() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="teachers-field-5">
                                     Phone
                                 </label>
 
 
-                                <input
+                                <input id="teachers-field-5"
                                     type="text"
                                     name="Phone"
                                     value={
@@ -1430,12 +1431,12 @@ function Teachers() {
 
                             <div className="form-group">
 
-                                <label>
+                                <label htmlFor="teachers-field-6">
                                     Designation
                                 </label>
 
 
-                                <input
+                                <input id="teachers-field-6"
                                     type="text"
                                     name="Designation"
                                     value={

@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
     useEffect,
     useMemo,
@@ -1411,7 +1412,7 @@ function Sections() {
                         result?.message
                     ) {
 
-                        alert(
+                        notify(
                             result.message
                         );
                     }

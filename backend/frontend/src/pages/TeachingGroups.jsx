@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
 import {
     useEffect,
     useState
@@ -132,7 +133,7 @@ function TeachingGroups() {
 
                 if (!cancelled) {
 
-                    alert(
+                    notify(
                         error.response?.data?.message ||
                         "Failed to load Teaching Groups."
                     );
@@ -532,7 +533,7 @@ function TeachingGroups() {
             !formData.GroupName.trim()
         ) {
 
-            alert(
+            notify(
                 "Group Name is required."
             );
 
@@ -546,7 +547,7 @@ function TeachingGroups() {
             !formData.ClassYearId
         ) {
 
-            alert(
+            notify(
                 "Campus, Academic Session and Class Year are required."
             );
 
@@ -558,7 +559,7 @@ function TeachingGroups() {
             formData.SectionIds.length === 0
         ) {
 
-            alert(
+            notify(
                 "Please select at least one Section."
             );
 
@@ -601,7 +602,7 @@ function TeachingGroups() {
             if (editingId) await updateTeachingGroup(editingId, group);
             else await createTeachingGroup(group);
 
-            alert(
+            notify(
                 editingId
                     ? "Teaching Group updated successfully."
                     : "Teaching Group created successfully."
@@ -621,7 +622,7 @@ function TeachingGroups() {
             );
 
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to save Teaching Group."
             );
@@ -664,7 +665,7 @@ function TeachingGroups() {
                 );
 
 
-            alert(
+            notify(
                 result.message
             );
 
@@ -674,7 +675,7 @@ function TeachingGroups() {
 
         } catch (error) {
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to delete Teaching Group."
             );
@@ -823,11 +824,11 @@ function TeachingGroups() {
 
                             <div className="tg-form-group">
 
-                                <label>
+                                <label htmlFor="teachinggroups-field-1">
                                     Group Name *
                                 </label>
 
-                                <input
+                                <input id="teachinggroups-field-1"
                                     type="text"
                                     name="GroupName"
                                     maxLength={100}
@@ -845,11 +846,11 @@ function TeachingGroups() {
 
                             <div className="tg-form-group">
 
-                                <label>
+                                <label htmlFor="teachinggroups-field-2">
                                     Campus *
                                 </label>
 
-                                <select
+                                <select id="teachinggroups-field-2"
                                     value={
                                         formData.CampusId
                                     }
@@ -887,11 +888,11 @@ function TeachingGroups() {
 
                             <div className="tg-form-group">
 
-                                <label>
+                                <label htmlFor="teachinggroups-field-3">
                                     Academic Session *
                                 </label>
 
-                                <select
+                                <select id="teachinggroups-field-3"
                                     value={
                                         formData.AcademicSessionId
                                     }
@@ -929,11 +930,11 @@ function TeachingGroups() {
 
                             <div className="tg-form-group">
 
-                                <label>
+                                <label htmlFor="teachinggroups-field-4">
                                     Class Year *
                                 </label>
 
-                                <select
+                                <select id="teachinggroups-field-4"
                                     value={
                                         formData.ClassYearId
                                     }

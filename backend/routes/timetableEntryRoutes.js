@@ -42,4 +42,9 @@ router.delete(
 );
 
 
+router.patch("/:id/lock",async(req,res)=>{
+    if(process.env.DB_PROVIDER!=="postgres")throw new (require("../lib/httpError").HttpError)(501,"Lecture locks require PostgreSQL.");
+    const {setLectureLock}=require("../postgres/timetableEntryService");
+    res.json({data:await setLectureLock(req.params.id,req.body?.Locked)});
+});
 module.exports = router;

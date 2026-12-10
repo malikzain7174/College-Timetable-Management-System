@@ -1,3 +1,4 @@
+import { notify } from "../services/notifications";
  
 
 import {
@@ -108,7 +109,7 @@ function Rooms() {
 
                 if (!cancelled) {
 
-                    alert(
+                    notify(
                         error.response?.data?.message ||
                         "Failed to load rooms."
                     );
@@ -301,7 +302,7 @@ function Rooms() {
             campusId <= 0
         ) {
 
-            alert(
+            notify(
                 "Select a campus."
             );
 
@@ -313,7 +314,7 @@ function Rooms() {
             !formData.RoomNumber.trim()
         ) {
 
-            alert(
+            notify(
                 "Room Number is required."
             );
 
@@ -325,7 +326,7 @@ function Rooms() {
             !formData.RoomType.trim()
         ) {
 
-            alert(
+            notify(
                 "Room Type is required."
             );
 
@@ -346,7 +347,7 @@ function Rooms() {
             capacity <= 0
         ) {
 
-            alert(
+            notify(
                 "Capacity must be greater than zero."
             );
 
@@ -363,7 +364,7 @@ function Rooms() {
             )
         ) {
 
-            alert(
+            notify(
                 "Floor Number must be a valid integer."
             );
 
@@ -445,7 +446,7 @@ function Rooms() {
                 );
 
 
-                alert(
+                notify(
                     "Room updated successfully."
                 );
 
@@ -457,7 +458,7 @@ function Rooms() {
                 );
 
 
-                alert(
+                notify(
                     "Room added successfully."
                 );
             }
@@ -476,7 +477,7 @@ function Rooms() {
             );
 
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to save room."
             );
@@ -521,7 +522,7 @@ function Rooms() {
                 );
 
 
-            alert(
+            notify(
                 result.message ||
                 "Room processed successfully."
             );
@@ -538,7 +539,7 @@ function Rooms() {
             );
 
 
-            alert(
+            notify(
                 error.response?.data?.message ||
                 "Failed to delete room."
             );
