@@ -1,0 +1,10 @@
+"use strict";
+const router=require("express").Router();
+const {HttpError}=require("../lib/httpError");
+router.use((req,res,next)=>{if(process.env.DB_PROVIDER!=="postgres")return next(new HttpError(501,"Planning Center requires PostgreSQL."));next();});
+const service=require("../postgres/planningService");
+router.get("/overview/:session",async(req,res)=>res.json({data:await service.overview(req.params.session)}));
+router.get("/availability/:teacher",async(req,res)=>res.json({data:await service.availability(req.params.teacher)}));
+router.put("/availability/:teacher",async(req,res)=>res.json({data:await service.setAvailability(req.params.teacher,req.body)}));
+router.get("/compare/:session/:version",async(req,res)=>res.json({data:await service.compare(req.params.session,req.params.version)}));
+module.exports=router;

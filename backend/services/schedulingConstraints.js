@@ -83,7 +83,8 @@ function ruleViolation({ row, teacherId, subjectId, sectionId, slot, allEntries,
     if (period < Number(best("TEACHER_MIN_START_PERIOD")?.minimumPeriod) ||
         period > Number(best("TEACHER_MAX_END_PERIOD")?.maximumPeriod) ||
         matches("TEACHER_BLOCK_DAY", "dayOfWeek", slot.DayOfWeek) ||
-        matches("TEACHER_BLOCK_PERIOD", "period", period)) {
+        matches("TEACHER_BLOCK_PERIOD", "period", period) ||
+        matches("TEACHER_BLOCK_SLOT", "timeSlotId", slot.TimeSlotId)) {
         return { type: "Teacher Availability Conflict", message: "The teacher is unavailable in this period." };
     }
     const travelMinutes = Number(best("TEACHER_CAMPUS_TRAVEL_MINUTES")?.minutes ?? 0);
