@@ -55,6 +55,13 @@ async function main(){
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    assert.equal(overflow,false,"Desktop viewport overflow at "+route);
  }
+ await page.goto(base+"/planning");
+ await page.getByRole("heading",{name:"Teacher workload",exact:true}).waitFor();
+ await page.getByLabel("Teacher",{exact:true}).selectOption({label:"Test Teacher"});
+ await page.getByRole("button",{name:"Save availability"}).waitFor();
+ await page.getByRole("button",{name:"Conflict remedies",exact:true}).click();
+ await page.getByRole("heading",{name:"Suggested conflict remedies"}).waitFor();
+ await page.screenshot({path:path.join(out,"planning-desktop.png"),fullPage:true});
  await page.goto(base+"/subjects");
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Elective",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
@@ -108,6 +115,7 @@ async function main(){
    const bytes=await fs.readFile(path.join(out,file));
    assert.ok(bytes.length>500);
    assert.equal(bytes.subarray(0,label==="Export Excel"?2:5).toString(),label==="Export Excel"?"PK":"%PDF-");
+   if(label==="Export PDF")assert.match(bytes.toString("latin1"),/CI Science/);
  }
  await page.getByRole("button",{name:/Class Wise/}).click();
  await page.locator(".tt-class-report-table").first().waitFor();

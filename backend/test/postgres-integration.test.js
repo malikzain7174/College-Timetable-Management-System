@@ -206,6 +206,21 @@ test("PostgreSQL integration: auth, academic CRUD and timetable", { skip: !enabl
     const savedPair=await getSchedulingData(session.AcademicSessionId);
     assert.equal(savedPair.entries.length,2);
     assert.equal(savedPair.entries[0].TimeSlotId,savedPair.entries[1].TimeSlotId);
+    const planning=require("../postgres/planningService");
+    const current=await planning.overview(session.AcademicSessionId);
+    assert.equal(current.workload.reduce((n,r)=>n+r.lectures,0),2);
+    assert.equal(current.capacity.missing,0);
+    const used=savedPair.entries.find(e=>e.TeacherId===teacher.TeacherId).TimeSlotId;
+    await assert.rejects(planning.setAvailability(teacher.TeacherId,{blocked:[used]}),err=>err.status===409);
+    await planning.setAvailability(teacher.TeacherId,{blocked:[used],confirmExisting:true});
+    assert.ok((await planning.overview(session.AcademicSessionId)).issues.some(r=>r.type==="Teacher Availability Conflict"));
+    const fresh=await registry.timetableGeneratorService.generateTimetable({academicSessionId:session.AcademicSessionId,clearExisting:true,previewOnly:true});
+    assert.equal(fresh.isValid,true);
+    assert.ok(fresh.entries.every(e=>e.TeacherId!==teacher.TeacherId||e.TimeSlotId!==used));
+    await planning.setAvailability(teacher.TeacherId,{blocked:[]});
+    const cloned=await require("../postgres/sessionCloneService").cloneSession({sourceSessionId:session.AcademicSessionId,name:"CI Next Session",suffix:"NEXT",start:"2027-09-01",end:"2028-06-30"});
+    assert.equal(cloned.sections,1);assert.equal(cloned.assignments,2);assert.equal(cloned.codes[0],"CI-A-NEXT");
+    const {rows:[notCloned]}=await db.query('SELECT count(*)::int AS n FROM "AcademicSessions" WHERE "SessionName"=$1',["CI Next Session"]);assert.equal(notCloned.n,0);
     await registry.authService.signOut(logged.token);
     assert.equal(await registry.authService.getSession(logged.token), null);
   } finally {

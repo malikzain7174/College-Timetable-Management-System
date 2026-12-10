@@ -69,7 +69,7 @@ function pdfFromJpegs(images){
  const xref=size;append(utf("xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n"));return join(parts);
 }
 // Text-based PDF for Latin/WinAnsi reports; preserve Unicode fidelity through the existing canvas fallback.
-const pdfLiteral=value=>"("+Array.from(String(value??"")).map(c=>c.codePointAt(0)>=32&&c.codePointAt(0)<=126?c:c==="·"?"*":c==="–"||c==="—"?"-":c==="’"?"'":c==="“"||c==="”"?'"':"?").replace(/[\\()]/g,c=>"\\"+c)+")";
+const pdfLiteral=value=>"("+Array.from(String(value??"")).map(c=>c.codePointAt(0)>=32&&c.codePointAt(0)<=126?c:c==="·"?"*":c==="–"||c==="—"?"-":c==="’"?"'":c==="“"||c==="”"?'"':"?").join("").replace(/[\\()]/g,c=>"\\"+c)+")";
 const supportedText=value=>Array.from(String(value??"")).every(c=>{const n=c.codePointAt(0);return n>=32&&n<=126||"·–—’“”".includes(c);});
 function wrapReportCell(value,width,size=9){
  const max=Math.max(5,Math.floor(width/(size*.65)));
