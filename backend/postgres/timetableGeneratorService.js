@@ -1,4 +1,6 @@
 const {isTeachingSlot}=require("../services/slotTypes");
+const {parallelElectives}=require("../services/parallelElectives");
+const {scheduleElectiveTask}=require("./parallelElectiveScheduler");
 const { createHash } = require("node:crypto");
 const { HttpError } = require("../lib/httpError");
 const timetableRuleService = require("./timetableRuleService");
@@ -3500,7 +3502,9 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
             }
         }
 
-        const tasks = buildTasks(subjects, rules);
+        const electivePairs=parallelElectives(data).pairs;
+        const pairedIds=new Set(electivePairs.flatMap(p=>p.rows.map(r=>r.SectionSubjectId)));
+        const tasks = [...electivePairs.map(p=>({...p,type:"ParallelElective",requiredHours:p.required})),...buildTasks(subjects.filter(r=>!pairedIds.has(r.SectionSubjectId)), rules)];
         const slotsById = new Map(timeSlots.map(slot => [slot.TimeSlotId, slot]));
         const roomsById = new Map(rooms.map(room => [room.RoomId, room]));
         // Deterministic bounded multi-start search using the existing constraint-aware scheduler.
@@ -3511,8 +3515,8 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         for(const order of orders){
           const generatedEntries=[];
           for(const task of order){
-            const schedule=task.type==="ParallelBioMath"?scheduleParallelBioMathTask:scheduleTask;
-            if(timeSlots.length&&rooms.length)schedule({task,timeSlots,rooms,reservedEntries,generatedEntries,academicSessionId,rules});
+            const schedule=task.type==="ParallelElective"?scheduleElectiveTask:task.type==="ParallelBioMath"?scheduleParallelBioMathTask:scheduleTask;
+            if(timeSlots.length&&rooms.length)schedule({task,timeSlots,rooms,reservedEntries,generatedEntries,academicSessionId,rules,data});
           }
           const candidateRows=generatedEntries.map(entry=>({
             ...assignments.get(entry.SectionSubjectId),...slotsById.get(entry.TimeSlotId),...entry,

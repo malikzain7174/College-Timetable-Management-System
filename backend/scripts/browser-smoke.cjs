@@ -56,9 +56,10 @@ async function main(){
    assert.equal(overflow,false,"Desktop viewport overflow at "+route);
  }
  await page.goto(base+"/subjects");
- await page.getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
+ await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
+ await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Elective",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
  assert.equal(await page.getByRole("columnheader",{name:"ID",exact:true}).count(),0);
- await page.goto(base+"/rooms");await page.getByRole("cell",{name:"CI Campus",exact:true}).waitFor();
+ await page.goto(base+"/rooms");await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI-R1",exact:true})}).getByRole("cell",{name:"CI Campus",exact:true}).waitFor();
  await page.goto(base+"/teachers");await page.getByRole("button",{name:"Add Teacher",exact:false}).click();
  const pick=page.getByRole("button",{name:/Choose departments/i});
  await pick.click();await page.getByRole("searchbox",{name:"Search Departments"}).fill("CI Computing");
@@ -76,6 +77,7 @@ async function main(){
  await page.getByRole("button",{name:"Save test recipient"}).click();await page.getByText("Test recipient updated.").waitFor();
  assert.equal(await page.getByRole("button",{name:"Send test email"}).isDisabled(),true);
  await page.goto(base+"/timetable-rules");await page.getByText("Always enforced",{exact:true}).first().waitFor();
+ await page.getByText("CI Science / CI Elective · same period",{exact:true}).waitFor();
  await page.getByText("6 lectures/day",{exact:true}).first().waitFor();
  await page.getByText("High",{exact:true}).first().waitFor();
  await page.goto(base+"/departments");await page.getByRole("button",{name:"Add Department"}).click();
@@ -113,6 +115,9 @@ async function main(){
  assert.equal(await page.locator(".tt-class-report-table").first().locator(".tt-report-break-head").count(),1);
  const header=await page.locator(".tt-class-report-table").first().locator("thead tr").first().locator("th").allTextContents();
  assert.deepEqual(header.map(x=>x.trim()),["LEC","1","BREAK","2"]);
+ const parallelCell=page.locator(".tt-class-report-table td.tt-report-content-cell").filter({hasText:"CI Science"}).filter({hasText:"CI Elective"});
+ await parallelCell.waitFor();
+ assert.equal(await parallelCell.getByText("Parallel elective",{exact:true}).count(),2);
  await page.screenshot({path:path.join(out,"timetable-desktop.png"),fullPage:true});
  await page.setViewportSize({width:390,height:844});
  for(const route of routes){

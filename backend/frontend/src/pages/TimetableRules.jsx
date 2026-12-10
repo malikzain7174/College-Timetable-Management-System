@@ -29,6 +29,7 @@ import "./TimetableRules.css";
 
 
 const RULE_CATALOG = [
+    {code:"PARALLEL_ELECTIVES",name:"Parallel Elective Subjects",type:"Feature",valueKey:null,defaultValue:null,scopes:["Section"]},
 
     {
         code:
@@ -232,6 +233,7 @@ const RULE_CATALOG = [
 
 
 const EMPTY_FORM = {
+    ElectiveA:"",ElectiveB:"",
 
     RuleCode:
         "TEACHER_MIN_START_PERIOD",
@@ -450,6 +452,7 @@ function TimetableRules() {
 
                     ...previous,
 
+                    ElectiveA:"",ElectiveB:"",
                     RuleCode:
                         catalog.code,
 
@@ -523,7 +526,7 @@ function TimetableRules() {
 
 
             setForm({
-
+                ElectiveA:valueObject.subjectIds?.[0]??"",ElectiveB:valueObject.subjectIds?.[1]??"",
                 RuleCode:
                     rule.RuleCode,
 
@@ -596,6 +599,7 @@ function TimetableRules() {
             }
 
 
+            if(form.RuleCode==="PARALLEL_ELECTIVES")ruleValue={subjectIds:[Number(form.ElectiveA),Number(form.ElectiveB)]};
             return {
 
                 RuleCode:
@@ -903,6 +907,8 @@ function TimetableRules() {
                 rule.RuleCode
             ) {
 
+                case "PARALLEL_ELECTIVES":
+                    return (value.subjectIds||[]).map(id=>subjects.find(s=>Number(s.SubjectId)===Number(id))?.SubjectName||"Subject unavailable").join(" / ")+" · same period";
                 case "TEACHER_DAILY_MAX":
 
                     return (
@@ -1328,6 +1334,11 @@ function TimetableRules() {
 
 
                         {renderScopeTarget()}
+                        {form.RuleCode==="PARALLEL_ELECTIVES"&&<>
+                            <div className="tr-field"><label htmlFor="elective-a">First elective subject</label><select id="elective-a" required value={form.ElectiveA} onChange={e=>setForm(p=>({...p,ElectiveA:e.target.value}))}><option value="">Select subject</option>{subjects.filter(s=>s.IsActive&&String(s.SubjectId)!==String(form.ElectiveB)).map(s=><option key={s.SubjectId} value={s.SubjectId}>{s.SubjectName}</option>)}</select></div>
+                            <div className="tr-field"><label htmlFor="elective-b">Second elective subject</label><select id="elective-b" required value={form.ElectiveB} onChange={e=>setForm(p=>({...p,ElectiveB:e.target.value}))}><option value="">Select subject</option>{subjects.filter(s=>s.IsActive&&String(s.SubjectId)!==String(form.ElectiveA)).map(s=><option key={s.SubjectId} value={s.SubjectId}>{s.SubjectName}</option>)}</select></div>
+                            <p className="tr-description">Choose two subjects already assigned to this section, with equal weekly periods and different teachers. One pair per section. Both subjects will share the same periods, in separate rooms.</p>
+                        </>}
 
 
                         {selectedCatalog
