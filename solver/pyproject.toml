@@ -1,0 +1,8 @@
+[project]
+name = "college-timetable-cp-sat"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["ortools==9.15.6755"]
+
+[tool.vercel]
+entrypoint = "api.solve:handler"
