@@ -3475,6 +3475,7 @@ const validateArrangementRooms = (
 
 // ======================================================
 
+const {pressureOrders,diagnosePreview}=require("../services/schedulingDiagnostics");
 async function generateTimetable({ academicSessionId, clearExisting, previewOnly, previewFingerprint }) {
     return withTimetableLock(academicSessionId, async db => {
         const data = await getSchedulingData(academicSessionId, db);
@@ -3509,7 +3510,7 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         const roomsById = new Map(rooms.map(room => [room.RoomId, room]));
         // Deterministic bounded multi-start search using the existing constraint-aware scheduler.
         // Keep the existing prioritized order as the first candidate, then vary order if incomplete.
-        const orders=[tasks, [...tasks].reverse(), [...tasks.filter((_,i)=>i%2===0),...tasks.filter((_,i)=>i%2===1)]];
+        const orders=[tasks, [...tasks].reverse(), [...tasks.filter((_,i)=>i%2===0),...tasks.filter((_,i)=>i%2===1)],...pressureOrders(tasks,data)];
         let best=null;
         let attempts=0;
         for(const order of orders){
@@ -3533,8 +3534,9 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         const fingerprint = createHash("sha256").update(JSON.stringify({
             academicSessionId, clearExisting, saved: data.entries, candidates, rules, rooms, timeSlots, result
         })).digest("hex");
+        const diagnostics=diagnosePreview(data,[...reservedEntries,...candidates],result,{clearExisting,solverStatus:"DISABLED"});
         const response = {
-            ...result, academicSessionId, totalGenerated: candidates.length, taskCount: tasks.length,
+            ...result, diagnostics, academicSessionId, totalGenerated: candidates.length, taskCount: tasks.length,
             unscheduledCount: result.missingAssignments.length, unscheduled: result.missingAssignments,
             attempts, preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
             previewFingerprint: fingerprint, entries: candidates
