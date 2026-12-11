@@ -3475,6 +3475,8 @@ const validateArrangementRooms = (
 
 // ======================================================
 
+const {qualityScore}=require('../services/planningMetrics');
+const {pressureOrders,diagnosePreview}=require("../services/schedulingDiagnostics");
 async function generateTimetable({ academicSessionId, clearExisting, previewOnly, previewFingerprint }) {
     return withTimetableLock(academicSessionId, async db => {
         const data = await getSchedulingData(academicSessionId, db);
@@ -3509,10 +3511,11 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
         const roomsById = new Map(rooms.map(room => [room.RoomId, room]));
         // Deterministic bounded multi-start search using the existing constraint-aware scheduler.
         // Keep the existing prioritized order as the first candidate, then vary order if incomplete.
-        const orders=[tasks, [...tasks].reverse(), [...tasks.filter((_,i)=>i%2===0),...tasks.filter((_,i)=>i%2===1)]];
+        const orders=[tasks, [...tasks].reverse(), [...tasks.filter((_,i)=>i%2===0),...tasks.filter((_,i)=>i%2===1)],...pressureOrders(tasks,data)];
         let best=null;
         let attempts=0;
         for(const order of orders){
+          if(attempts>=3&&best?.result.isValid)break;
           const generatedEntries=[];
           for(const task of order){
             const schedule=task.type==="ParallelElective"?scheduleElectiveTask:task.type==="ParallelBioMath"?scheduleParallelBioMathTask:scheduleTask;
@@ -3524,19 +3527,31 @@ async function generateTimetable({ academicSessionId, clearExisting, previewOnly
           }));
           const report=evaluateSchedule(data,[...reservedEntries,...candidateRows]);
           const missing=report.missingAssignments.reduce((n,row)=>n+row.requiredHours-row.scheduledHours,0);
-          const score=[report.totalConflicts,missing,-candidateRows.length];
+          const score=[report.totalConflicts,missing,qualityScore([...reservedEntries,...candidateRows],timeSlots),-candidateRows.length];
           if(!best||score.some((n,i)=>n<best.score[i]&&score.slice(0,i).every((v,j)=>v===best.score[j])))best={candidates:candidateRows,result:report,score};
           attempts++;
-          if(report.isValid)break;
+          // Compare all existing bounded candidates for workload quality.
+        }
+        const exact=await require("./cpSatScheduler").solveExact({tasks,data,reservedEntries,timeSlots,rooms,academicSessionId});
+        let exactUsed=false;
+        if(exact.entries){
+          const report=evaluateSchedule(data,[...reservedEntries,...exact.entries]);
+          const missing=report.missingAssignments.reduce((n,row)=>n+row.requiredHours-row.scheduledHours,0);
+          const score=[report.totalConflicts,missing,qualityScore([...reservedEntries,...exact.entries],timeSlots),-exact.entries.length];
+          // Never adopt an invalid or lower-quality solver result.
+          if(report.isValid&&(!best.result.isValid||score[2]<=best.score[2])){
+            best={candidates:exact.entries,result:report,score};exactUsed=true;
+          }
         }
         const {candidates,result}=best;
         const fingerprint = createHash("sha256").update(JSON.stringify({
             academicSessionId, clearExisting, saved: data.entries, candidates, rules, rooms, timeSlots, result
         })).digest("hex");
+        const diagnostics=diagnosePreview(data,[...reservedEntries,...candidates],result,{clearExisting,solverStatus:exact.status});
         const response = {
-            ...result, academicSessionId, totalGenerated: candidates.length, taskCount: tasks.length,
+            ...result, diagnostics, academicSessionId, totalGenerated: candidates.length, taskCount: tasks.length,
             unscheduledCount: result.missingAssignments.length, unscheduled: result.missingAssignments,
-            attempts, preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
+            attempts, optimizationCost:best.score[2], optimizationEngine:exactUsed?"CP-SAT":"Heuristic", cpSatStatus:exact.status, preservedLockedRows: reservedEntries.filter(row=>lockedKeys.has(lectureKey(row))).length,
             previewFingerprint: fingerprint, entries: candidates
         };
         if (previewOnly) return response;

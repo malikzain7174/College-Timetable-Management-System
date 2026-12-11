@@ -25,7 +25,14 @@ function createPostgresAuthService(pool = getPgPool(), locks = withPgAdvisoryLoc
       SELECT u."UserId", u."Username", u."TeacherId", u."PasswordHash", u."Role", u."AuthVersion"
       FROM "Users" u LEFT JOIN "Teachers" t ON t."TeacherId" = u."TeacherId"
       WHERE u."Username" = $1 AND u."IsActive" = 1
-        AND (u."Role" = 'Admin' OR (u."Role" = 'Teacher' AND t."IsActive" = 1))
+        AND (u."Role" = 'Admin' OR (u."Role" = 'Teacher' AND t."IsActive" = 1) OR EXISTS(
+          SELECT 1 FROM "ScopedPortalAccounts" p
+          LEFT JOIN "Sections" sec ON sec."SectionId"=p."SectionId"
+          LEFT JOIN "Departments" dep ON dep."DepartmentId"=p."DepartmentId"
+          WHERE p."UserId"=u."UserId" AND (
+            (u."Role"='Student' AND sec."IsActive"=1 AND p."DepartmentId" IS NULL) OR
+            (u."Role"='DepartmentHead' AND dep."IsActive"=1 AND p."SectionId" IS NULL) OR
+            (u."Role"='Coordinator' AND p."SectionId" IS NULL AND p."DepartmentId" IS NULL))))
     `, [username.trim()]);
     const matches = await bcrypt.compare(password, user?.PasswordHash || DUMMY_HASH);
     if (!matches || !user) throw new HttpError(401, "Invalid username or password.");
@@ -57,7 +64,14 @@ function createPostgresAuthService(pool = getPgPool(), locks = withPgAdvisoryLoc
       JOIN "Users" u ON u."UserId" = s."UserId" AND u."AuthVersion" = s."AuthVersion"
       LEFT JOIN "Teachers" t ON t."TeacherId" = u."TeacherId"
       WHERE s."TokenHash" = $1::bytea AND s."ExpiresAt" > (now() AT TIME ZONE 'UTC')
-        AND u."IsActive" = 1 AND (u."Role" = 'Admin' OR (u."Role" = 'Teacher' AND t."IsActive" = 1))
+        AND u."IsActive" = 1 AND (u."Role" = 'Admin' OR (u."Role" = 'Teacher' AND t."IsActive" = 1) OR EXISTS(
+          SELECT 1 FROM "ScopedPortalAccounts" p
+          LEFT JOIN "Sections" sec ON sec."SectionId"=p."SectionId"
+          LEFT JOIN "Departments" dep ON dep."DepartmentId"=p."DepartmentId"
+          WHERE p."UserId"=u."UserId" AND (
+            (u."Role"='Student' AND sec."IsActive"=1 AND p."DepartmentId" IS NULL) OR
+            (u."Role"='DepartmentHead' AND dep."IsActive"=1 AND p."SectionId" IS NULL) OR
+            (u."Role"='Coordinator' AND p."SectionId" IS NULL AND p."DepartmentId" IS NULL))))
     `, [hashToken(token)]);
     return user ? userInfo(user) : null;
   }

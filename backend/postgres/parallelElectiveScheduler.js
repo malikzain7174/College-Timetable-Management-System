@@ -5,7 +5,7 @@ function scheduleElectiveTask({task,timeSlots,rooms,reservedEntries,generatedEnt
  const seen=(row,entries)=>new Set(entries.filter(e=>e.SectionSubjectId===row.SectionSubjectId).map(e=>e.TimeSlotId));
  const current=()=>[...reservedEntries,...generatedEntries];
  const makeEntry=(row,slot,room)=>({...row,...slot,RoomId:room.RoomId,AcademicSessionId:Number(academicSessionId),ClassType:"Regular",Notes:"Parallel elective"});
- const candidates=(row)=>rooms.filter(r=>r.IsActive&&r.CampusId===row.CampusId&&Number(r.Capacity)>=Number(row.StudentCount||0)&&(!requiresLab(row)||r.IsLab)&&(r.RoomId===row.DefaultRoomId||r.AssignedSectionId==null)).sort((a,b)=>Number(b.RoomId===row.DefaultRoomId)-Number(a.RoomId===row.DefaultRoomId)||a.Capacity-b.Capacity||a.RoomId-b.RoomId);
+ const candidates=(row)=>rooms.filter(r=>r.IsActive&&r.CampusId===row.CampusId&&Number(r.Capacity)>=Number(row.ElectiveStudentCount??row.StudentCount??0)&&(!requiresLab(row)||r.IsLab)&&(r.RoomId===row.DefaultRoomId||r.AssignedSectionId==null)).sort((a,b)=>Number(b.RoomId===row.DefaultRoomId)-Number(a.RoomId===row.DefaultRoomId)||a.Capacity-b.Capacity||a.RoomId-b.RoomId);
  const options=members.map(candidates);
  function attempt(slot){
   const all=current();

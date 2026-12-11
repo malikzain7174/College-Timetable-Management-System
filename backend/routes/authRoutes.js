@@ -58,4 +58,8 @@ router.get("/notifications",requireSession,async(req,res)=>{
     `,[req.user.teacherId]);
     res.json({data:rows});
 });
+router.get("/published-portal",requireSession,async(req,res)=>{
+ if(process.env.DB_PROVIDER!=="postgres")throw new HttpError(501,"Scoped portals require PostgreSQL.");
+ res.json({data:await require("../postgres/scopedPortalService").published(req.user)});
+});
 module.exports = router;

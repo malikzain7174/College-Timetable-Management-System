@@ -40,3 +40,14 @@ test("fill mode completes an existing counterpart without moving the original; n
  scheduleElectiveTask({task:parallelElectives(data).pairs[0],timeSlots,rooms:[rooms[0]],rules,data,reservedEntries:[],generatedEntries:blocked,academicSessionId:1});
  assert.equal(blocked.length,0);
 });
+
+test("elective group counts allow eligible smaller rooms, but invalid totals block configuration",()=>{
+ const sizedRules=rules.map(r=>r.RuleCode==="PARALLEL_ELECTIVES"?{...r,RuleValueObject:{subjectIds:[1,2],studentCounts:[20,12]}}:r);
+ const smallRooms=[{...rooms[0],Capacity:25},{...rooms[1],Capacity:15}];
+ const sized={...data,rules:sizedRules,rooms:smallRooms};
+ const generatedEntries=[];
+ scheduleElectiveTask({task:parallelElectives(sized).pairs[0],timeSlots,rooms:smallRooms,rules:sizedRules,data:sized,reservedEntries:[],generatedEntries,academicSessionId:1});
+ assert.equal(generatedEntries.length,12);
+ assert.equal(evaluateSchedule(sized,generatedEntries).isValid,true);
+ assert.equal(parallelElectives({...data,rules:[{...sizedRules[0],RuleValueObject:{subjectIds:[1,2],studentCounts:[20,10]}}]}).issues.length,1);
+});

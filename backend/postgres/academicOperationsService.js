@@ -66,7 +66,7 @@ async function substituteSuggestions(sessionId,date,absentTeacher,db=getPgPool()
     getSchedulingData(sessionId,db),listEvents(sessionId,null,db),
     db.query(`SELECT t."TeacherId",concat_ws(' ',t."FirstName",t."LastName") AS "TeacherName",ts."SubjectId"
       FROM "Teachers" t JOIN "TeacherSubjects" ts USING("TeacherId") WHERE t."IsActive"=1`),
-    listDuties(sessionId,null,date,db)
+    rawDuties(sessionId,null,date,db)
   ]);
   const day=new Date(date+"T00:00:00Z").getUTCDay()||7;
   const dayEvents=events.filter(event=>event.EventDate===date);
@@ -97,7 +97,7 @@ async function substituteSuggestions(sessionId,date,absentTeacher,db=getPgPool()
   });
   return {date,holiday:false,lessons};
 }
-async function listDuties(sessionId=null,teacherId=null,date=null,db=getPgPool()){
+async function rawDuties(sessionId=null,teacherId=null,date=null,db=getPgPool()){
   return (await db.query(`
     SELECT d.*,to_char(d."DutyDate",'YYYY-MM-DD') AS "DutyDate",to_char(d."StartTime",'HH24:MI:SS') AS "StartTime",
       to_char(d."EndTime",'HH24:MI:SS') AS "EndTime",
@@ -110,6 +110,35 @@ async function listDuties(sessionId=null,teacherId=null,date=null,db=getPgPool()
       AND ($3::date IS NULL OR d."DutyDate"=$3)
     ORDER BY d."DutyDate",d."StartTime",d."DutyId"
   `,[sessionId,teacherId,date])).rows;
+}
+// Revalidate duty records on read against current working schedule and calendar.
+async function listDuties(sessionId=null,teacherId=null,date=null,db=getPgPool()){
+ const requested=await rawDuties(sessionId,teacherId,date,db);
+ if(!requested.length)return requested;
+ const {rows:qual}=await db.query('SELECT ts."TeacherId",ts."SubjectId" FROM "TeacherSubjects" ts JOIN "Teachers" t USING("TeacherId") WHERE t."IsActive"=1');
+ const qualified=new Set(qual.map(r=>r.TeacherId+":"+r.SubjectId));
+ const output=[];
+ for(const session of new Set(requested.map(r=>r.AcademicSessionId))){
+   const [data,events,all]=await Promise.all([getSchedulingData(session,db),listEvents(session,null,db),rawDuties(session,null,null,db)]);
+   const slotMap=new Map(data.timeSlots.map(s=>[s.TimeSlotId,s]));
+   for(const duty of requested.filter(r=>r.AcademicSessionId===session)){
+     const issues=[],slot=slotMap.get(duty.TimeSlotId),day=new Date(duty.DutyDate+"T00:00:00Z").getUTCDay()||7;
+     const today=data.entries.filter(r=>Number(r.DayOfWeek)===day);
+     const source=groupLectures(today).find(rows=>lectureKey(rows[0])===duty.SourceKey&&rows[0].TeacherId===duty.OriginalTeacherId&&rows[0].SubjectId===duty.SubjectId);
+     if(!source||!isTeachingSlot(slot)||slot.DayOfWeek!==day||slot.StartTime!==duty.StartTime||slot.EndTime!==duty.EndTime||source[0].RoomName!==duty.RoomName||source.map(r=>r.SectionCode).sort().join(", ")!==duty.SectionCodes.split(", ").sort().join(", "))issues.push("Original lesson, classroom or timing changed.");
+     const dayEvents=events.filter(r=>r.EventDate===duty.DutyDate);
+     if(dayEvents.some(r=>r.EventType==="Holiday"))issues.push("Date is now a holiday.");
+     if(!dayEvents.some(r=>r.EventType==="TeacherLeave"&&r.TeacherId===duty.OriginalTeacherId))issues.push("Original teacher leave is missing.");
+     if(dayEvents.some(r=>r.EventType==="TeacherLeave"&&r.TeacherId===duty.SubstituteTeacherId))issues.push("Substitute teacher is on leave.");
+     if(!qualified.has(duty.SubstituteTeacherId+":"+duty.SubjectId))issues.push("Substitute teacher is inactive or no longer qualified.");
+     if(slot&&today.some(r=>r.TeacherId===duty.SubstituteTeacherId&&overlapping(slot,slotMap.get(r.TimeSlotId))))issues.push("Substitute teacher has an overlapping lesson.");
+     const other=all.filter(r=>r.DutyDate===duty.DutyDate&&r.DutyId!==duty.DutyId);
+     if(other.some(r=>r.SubstituteTeacherId===duty.SubstituteTeacherId&&r.StartTime<duty.EndTime&&duty.StartTime<r.EndTime))issues.push("Substitute teacher has another duty at this time.");
+     if(source&&isTeachingSlot(slot)&&!source.every(row=>passesConfigurableRules({row,teacherId:duty.SubstituteTeacherId,subjectId:row.SubjectId,sectionId:row.SectionId,slot,allEntries:[...today.filter(r=>r.TeacherId!==duty.OriginalTeacherId),...other.map(r=>({TeacherId:r.SubstituteTeacherId,TimeSlotId:r.TimeSlotId,CampusId:r.CampusId,ClassType:"Regular",SectionSubjectId:"duty-"+r.DutyId,SubjectId:r.SubjectId}))],timeSlots:data.timeSlots.filter(isTeachingSlot),rules:data.rules})))issues.push("Current scheduling or availability rules no longer permit the duty.");
+     output.push({...duty,NeedsReview:issues.length>0,ReviewReasons:issues});
+   }
+ }
+ return output.sort((a,b)=>a.DutyDate.localeCompare(b.DutyDate)||a.StartTime.localeCompare(b.StartTime)||a.DutyId-b.DutyId);
 }
 async function assignSubstitute(body={}){
   const session=positiveId(body.AcademicSessionId,"academic session");

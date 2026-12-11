@@ -2120,14 +2120,25 @@ const handleDrop = async (
       {preview && (
         <section className="tt-preview" aria-labelledby="tt-preview-title">
           <h2 id="tt-preview-title">2. Review preview · {sessionName}</h2>
-          {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved</p>}
+          {preview.attempts!==undefined&&<p>{preview.attempts} scheduling attempt(s) · {preview.preservedLockedRows} locked rows preserved{preview.optimizationCost!=null?" · Quality cost "+preview.optimizationCost+" (lower is better)":""}</p>}
           <p role="status">{preview.isValid
             ? `Ready to save. ${preview.totalGenerated} new timetable rows.`
             : `Review required. ${preview.missingAssignments.length} incomplete assignments and ${preview.totalConflicts} conflicts.`}</p>
+          {!preview.isValid && <div className="tt-feedback tt-feedback-error" role="status">
+            Saving is blocked until all required lectures are scheduled and conflicts are resolved. Your saved timetable has not changed.
+            {preview.diagnostics && <p>{preview.diagnostics.missingPeriods} required lectures remain. {preview.diagnostics.solverMessage}</p>}
+          </div>}
+          {!!preview.diagnostics?.teacherShortages?.length && <div className="tt-preview-issues">
+            <h3>Teacher capacity problems</h3>
+            <ul>{preview.diagnostics.teacherShortages.map(t=><li key={t.teacherId}><strong>{t.teacherName}</strong>: needs {t.required}, can teach at most {t.capacity} weekly periods ({t.shortfall} short). Reassign at least {t.shortfall} periods or review availability.</li>)}</ul>
+          </div>}
           {preview.missingAssignments.length > 0 && <ul className="tt-preview-issues">
-            {preview.missingAssignments.map(item => <li key={item.sectionSubjectId}>
+            {(preview.diagnostics?.issues || preview.missingAssignments).map(item => <li key={item.sectionSubjectId}>
               <strong>{item.sectionCode} · {item.subjectName}</strong> · {item.scheduledHours} of {item.requiredHours} periods.
-              {" "}{item.reason}
+              {item.teacherName && <div>Teacher: {item.teacherName}</div>}
+              <div>{item.reason}</div>
+              {!!item.blockers?.length && <div>Most frequent blocked periods: {item.blockers.map(b=>b.type+" ("+b.periods+")").join(", ")}.</div>}
+              {item.action && <div><strong>How to fix:</strong> {item.action}</div>}
             </li>)}
           </ul>}
           {preview.conflicts.length > 0 && <ul className="tt-preview-issues">

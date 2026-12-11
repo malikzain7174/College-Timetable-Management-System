@@ -46,7 +46,7 @@ async function main(){
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await login(page,base,"ci-browser-admin",password);
  await page.getByRole("heading",{name:"Dashboard",exact:true}).waitFor();
- const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings"];
+ const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings","/planning","/portal-accounts"];
  for(const route of routes){
    await page.goto(base+route);
    await page.locator(".main-content h1").waitFor();
@@ -55,6 +55,18 @@ async function main(){
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    assert.equal(overflow,false,"Desktop viewport overflow at "+route);
  }
+ await page.goto(base+"/planning");
+ await page.getByRole("heading",{name:"Teacher workload",exact:true}).waitFor();
+ await page.getByLabel("Teacher",{exact:true}).selectOption({label:"Test Teacher"});
+ await page.getByRole("button",{name:"Save availability"}).waitFor();
+ await page.getByRole("button",{name:"Conflict remedies",exact:true}).click();
+ await page.getByRole("heading",{name:"Suggested conflict remedies"}).waitFor();
+ const {createWorkbook}=await import("../frontend/src/services/reportExport.js");
+ const sample=createWorkbook(["SubjectCode","SubjectName","DepartmentCode","WeeklyPeriods","CreditHours","Practical"],[["CI-XLSX","CI Excel Import","CI-D","2","1","No"]]);
+ await page.getByLabel("Choose Excel workbook").setInputFiles({name:"qa.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:Buffer.from(sample)});
+ await page.getByRole("button",{name:"Validate import"}).click();
+ await page.getByText("1 valid rows · 0 invalid rows",{exact:true}).waitFor();
+ await page.screenshot({path:path.join(out,"planning-desktop.png"),fullPage:true});
  await page.goto(base+"/subjects");
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Elective",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
@@ -77,7 +89,9 @@ async function main(){
  await page.getByRole("button",{name:"Save test recipient"}).click();await page.getByText("Test recipient updated.").waitFor();
  assert.equal(await page.getByRole("button",{name:"Send test email"}).isDisabled(),true);
  await page.goto(base+"/timetable-rules");await page.getByText("Always enforced",{exact:true}).first().waitFor();
- await page.getByText("CI Science / CI Elective · same period",{exact:true}).waitFor();
+ const electiveRules=page.getByRole("cell",{name:"CI Science / CI Elective · same period",exact:true});
+ await electiveRules.first().waitFor();
+ assert.ok(await electiveRules.count() >= 1,"Expected a parallel elective rule in the rules table");
  await page.getByText("6 lectures/day",{exact:true}).first().waitFor();
  await page.getByText("High",{exact:true}).first().waitFor();
  await page.goto(base+"/departments");await page.getByRole("button",{name:"Add Department"}).click();
@@ -108,6 +122,7 @@ async function main(){
    const bytes=await fs.readFile(path.join(out,file));
    assert.ok(bytes.length>500);
    assert.equal(bytes.subarray(0,label==="Export Excel"?2:5).toString(),label==="Export Excel"?"PK":"%PDF-");
+   if(label==="Export PDF")assert.match(bytes.toString("latin1"),/CI Science/);
  }
  await page.getByRole("button",{name:/Class Wise/}).click();
  await page.locator(".tt-class-report-table").first().waitFor();
@@ -144,6 +159,17 @@ async function main(){
  assert.equal(await teacherPage.getByRole("link",{name:"Settings",exact:true}).count(),0);
  await teacherPage.screenshot({path:path.join(out,"teacher-portal.png"),fullPage:true});
  await teacherContext.close();
+ const studentContext=await browser.newContext({viewport:{width:1280,height:800}});
+ const studentPage=await studentContext.newPage();
+ studentPage.on("pageerror",error=>errors.push(error.message));
+ const {rows:[studentAccount]}=await getPgPool().query('SELECT "UserId" FROM "Users" WHERE "Username"=$1',["ci-student"]);
+ await require("../postgres/scopedPortalService").change(studentAccount.UserId,{IsActive:true,Password:password});
+ await login(studentPage,base,"ci-student",password);
+ await studentPage.getByRole("heading",{name:"My Class Timetable",exact:true}).waitFor();
+ assert.equal(await studentPage.getByRole("link",{name:"Portal Accounts",exact:true}).count(),0);
+ const denied=await studentPage.evaluate(async()=>fetch("/api/planning/overview/1",{headers:{Authorization:"Bearer "+sessionStorage.getItem("college-timetable-session")}}).then(r=>r.status));
+ assert.equal(denied,403);
+ await studentContext.close();
  assert.deepEqual(errors,[]);
  console.log("Authenticated browser smoke: all "+routes.length+" admin routes on desktop and mobile, department create, lock/unlock, downloads, mobile navigation and teacher portal passed.");
 }

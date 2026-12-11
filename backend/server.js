@@ -66,6 +66,8 @@ app.use("/api", requireSession, requireAdmin);
 app.use("/api/teachers", require("./routes/teacherRoutes"));
 app.use("/api/teacher-accounts", require("./routes/teacherAccountRoutes"));
 app.use("/api/workspace-settings", require("./routes/workspaceSettingsRoutes"));
+app.use("/api/planning",require("./routes/planningRoutes"));
+app.use("/api/portal-accounts",require("./routes/scopedPortalRoutes"));
 app.use("/api/academic-operations", require("./routes/academicOperationsRoutes"));
 app.use("/api/subjects", require("./routes/subjectRoutes"));
 app.use("/api/sections", require("./routes/sectionRoutes"));
@@ -91,14 +93,14 @@ if (existsSync(path.join(frontend, "index.html"))) {
     app.get("/", health);
 }
 
-app.use((error, req, res, next) => {
+app.use(async (error, req, res, next) => {
     if (res.headersSent) return next(error);
     const status = error instanceof HttpError ? error.status : error.status === 413 ? 413 : error.status === 400 ? 400 : 500;
-    if (status >= 500) console.error(error);
+    const reference=status>=500?await require("./lib/operationalErrors").reportOperationalError(error,req,status):undefined;
     const message = error instanceof HttpError
         ? error.message
         : ({ 400: "Invalid request body.", 413: "Request body is too large." })[status] || "Internal server error.";
-    res.status(status).json({ success: false, message, data: error instanceof HttpError ? error.data : undefined });
+    res.status(status).json({ success: false, message, reference, data: error instanceof HttpError ? error.data : undefined });
 });
 
 if (require.main === module) {

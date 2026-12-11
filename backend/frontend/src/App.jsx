@@ -8,6 +8,8 @@ import Subjects from "./pages/Subjects";
 import Teachers from "./pages/Teachers";
 import TeacherAccounts from "./pages/TeacherAccounts";
 import AcademicOperations from "./pages/AcademicOperations";
+import PlanningCenter from "./pages/PlanningCenter";
+import PortalAccounts,{PublishedPortal} from "./pages/PortalAccounts";
 import WorkspaceSettings from "./pages/WorkspaceSettings";
 import Departments from "./pages/Departments";
 import Rooms from "./pages/Rooms";
@@ -41,7 +43,9 @@ const pages = [
     ["/teaching-groups", "Teaching Groups", "🔗", TeachingGroups, "Group sections for shared lessons"],
     ["/timetable", "Timetable", "📅", Timetable, "Preview, save and print timetables"],
     ["/conflicts", "Conflicts", "⚠️", Conflicts, "Check timetable conflicts and coverage"],
-    ["/timetable-rules", "Timetable Rules", "⚙️", TimetableRules, "Set scheduling constraints"]
+    ["/timetable-rules", "Timetable Rules", "⚙️", TimetableRules, "Set scheduling constraints"],
+    ["/planning", "Planning Center", "📊", PlanningCenter, "Teacher availability and schedule quality"],
+    ["/portal-accounts", "Portal Accounts", "🔑", PortalAccounts, "Manage scoped student and staff access"]
 ];
 
 function SignIn({ onSignIn }) {
@@ -258,7 +262,7 @@ function TeacherNotifications(){
     useEffect(()=>{let live=true;Promise.all([api.get(apiUrl("/api/auth/notifications")),api.get(apiUrl("/api/auth/duties"))]).then(([notices,duties])=>{if(live)setData({notices:notices.data.data,duties:duties.data.data});}).catch(()=>{if(live)setError("Unable to load notices and duties.");});return()=>{live=false;};},[rev]);
     return <section className="panel" style={{marginTop:24}}><div className="panel-header"><h2>Schedule updates and substitute duties</h2><button type="button" onClick={()=>{setError("");setRev(n=>n+1);}}>Refresh</button></div>
       {error?<p role="alert">{error}</p>:!data?<p role="status">Loading updates…</p>:<>{data.notices.map(n=><p key={n.VersionId}><strong>Published timetable</strong> · {n.SessionName} · {n.Label || "Published update"}</p>)}
-      {data.duties.map(d=><p key={d.DutyId}><strong>{d.DutyDate} · {d.StartTime.slice(0,5)} · {d.SubjectName}</strong> · {d.SectionCodes} · Substitute: {d.SubstituteTeacherName}</p>)}
+      {data.duties.map(d=><p key={d.DutyId}><strong>{d.DutyDate} · {d.StartTime.slice(0,5)} · {d.SubjectName}</strong> · {d.SectionCodes} · Substitute: {d.SubstituteTeacherName}{d.NeedsReview&&<strong> · Needs admin review</strong>}</p>)}
       {!data.notices.length&&!data.duties.length&&<p>No published updates or assigned substitute duties.</p>}</>}
     </section>;
 }
@@ -343,17 +347,17 @@ function Workspace({ user, onSignOut }) {
                 <div className="logo"><h2>College</h2><span>Timetable System</span></div>
                 <nav aria-label="Main navigation">
                     <NavLink to="/" end className={linkClass} onClick={closeMenu}>{admin ? "🏠 Dashboard" : "📅 My Timetable"}</NavLink>
-                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules"]],["Operations",["/academic-operations","/teacher-accounts","/workspace-settings"]]].map(([group,paths])=>
+                    {admin && [["Academic setup",["/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups"]],["Scheduling",["/timetable","/conflicts","/timetable-rules","/planning"]],["Operations",["/academic-operations","/teacher-accounts","/portal-accounts","/workspace-settings"]]].map(([group,paths])=>
                        <div className="nav-group" key={group}><span className="nav-group-label">{group}</span>{paths.map(path=>{
                          const [,label,icon]=pages.find(item=>item[0]===path);
                          return <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>;
                        })}</div>)}
                 </nav>
-                <div className="workspace-account"><span>{user.username}</span><small>{admin?"Administrator":"Teacher"}</small><button type="button" className="sidebar-signout" onClick={onSignOut}>Sign out</button></div>
+                <div className="workspace-account"><span>{user.username}</span><small>{admin?"Super Administrator":user.role==="DepartmentHead"?"Department Head":user.role}</small><button type="button" className="sidebar-signout" onClick={onSignOut}>Sign out</button></div>
             </aside>
             <main className="main-content" id="workspace-content" tabIndex={-1}>
                 <Routes>
-                    <Route path="/" element={admin ? <Dashboard user={user} /> : <TeacherTimetable />} />
+                    <Route path="/" element={admin ? <Dashboard user={user} /> : user.role==="Teacher"?<TeacherTimetable />:<PublishedPortal role={user.role}/> } />
                     {admin && pages.map(([path, , , Page]) => <Route key={path} path={path} element={<Page />} />)}
                     <Route path="*" element={<section><h1>Page not found</h1><Link to="/">Return to {admin ? "Dashboard" : "My Timetable"}</Link></section>} />
                 </Routes>

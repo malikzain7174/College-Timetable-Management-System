@@ -99,8 +99,10 @@ function createTimetableData(pool=getPgPool()) {
       ) assigned ON TRUE
       ORDER BY r."CampusId",r."RoomNumber",r."RoomId"
     `,[key]);
+    const {rows:unavailable}=await db.query('SELECT "TeacherId","TimeSlotId" FROM "TeacherUnavailableSlots" ORDER BY "TeacherId","TimeSlotId"');
+    const availabilityRules=unavailable.map(r=>({RuleCode:"TEACHER_BLOCK_SLOT",ScopeType:"Teacher",ScopeId:r.TeacherId,IsEnabled:1,RuleValueObject:{timeSlotId:r.TimeSlotId}}));
     return {session,assignments,timeSlots,rooms,entries:await listEntries({sessionId:key},db),
-      rules:await createTimetableRuleService(pool).getAllRules(db)};
+      rules:[...await createTimetableRuleService(pool).getAllRules(db),...availabilityRules]};
   }
   return {listEntries,getSchedulingData};
 }

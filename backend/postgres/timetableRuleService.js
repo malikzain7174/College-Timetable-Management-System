@@ -53,7 +53,7 @@ function createTimetableRuleService(pool=getPgPool()) {
     if(data.Description!=null&&(typeof data.Description!=="string"||data.Description.length>500))
       throw new HttpError(400,"Description must be 500 characters or fewer.");
     const value=parseRuleValue(data.RuleValue??(spec.key?null:{}));
-    if(!value||(spec.pair ? Object.keys(value).length!==1||!Array.isArray(value.subjectIds)||value.subjectIds.length!==2||value.subjectIds.some(n=>!Number.isSafeInteger(n)||n<1)||value.subjectIds[0]===value.subjectIds[1] : spec.key
+    if(!value||(spec.pair ? Object.keys(value).some(k=>!["subjectIds","studentCounts"].includes(k))||!Array.isArray(value.subjectIds)||value.subjectIds.length!==2||value.subjectIds.some(n=>!Number.isSafeInteger(n)||n<1)||value.subjectIds[0]===value.subjectIds[1]||(value.studentCounts!==undefined&&(!Array.isArray(value.studentCounts)||value.studentCounts.length!==2||value.studentCounts.some(n=>!Number.isSafeInteger(n)||n<1))) : spec.key
       ?Object.keys(value).length!==1||!Number.isInteger(value[spec.key])||
         value[spec.key]<1||value[spec.key]>(spec.max||1440)
       :Object.keys(value).length!==0))
@@ -71,6 +71,7 @@ function createTimetableRuleService(pool=getPgPool()) {
     if(spec.pair){
       const {rows}=await db.query(`SELECT ss."SubjectId",ss."TeacherId",s."WeeklyHours" FROM "SectionSubjects" ss JOIN "Subjects" s USING("SubjectId") JOIN "Teachers" t USING("TeacherId") WHERE ss."SectionId"=$1 AND ss."SubjectId"=ANY($2::integer[]) AND ss."IsActive"=1 AND s."IsActive"=1 AND t."IsActive"=1`,[scopeId,value.subjectIds]);
       if(rows.length!==2||rows[0].SubjectId===rows[1].SubjectId||rows[0].TeacherId===rows[1].TeacherId||rows[0].WeeklyHours!==rows[1].WeeklyHours||rows[0].WeeklyHours<1)throw new HttpError(400,"Choose two active section subjects with different teachers and equal weekly periods.");
+      if(value.studentCounts!==undefined){const {rows:[section]}=await db.query('SELECT "StudentCount" FROM "Sections" WHERE "SectionId"=$1',[scopeId]);if(value.studentCounts[0]+value.studentCounts[1]!==Number(section.StudentCount))throw new HttpError(400,"Both elective group sizes must add up to the section student count.");}
     }
     return {name:data.RuleName.trim(),type:spec.type,code:data.RuleCode,scope:data.ScopeType,
       scopeId,value:JSON.stringify(value),enabled:data.IsEnabled??true,
