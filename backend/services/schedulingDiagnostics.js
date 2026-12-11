@@ -1,6 +1,7 @@
 "use strict";
 const {activeAssignments,assignmentProblem,commonCohort,groupLectures,lectureProblems,requiresLab}=require("./schedulingConstraints");
 const {isTeachingSlot}=require("./slotTypes");
+const {parallelElectives}=require("./parallelElectives");
 const {getBestRule,getMatchingRules}=require("./timetableRuleService");
 const ctx=r=>({teacherId:r.TeacherId,subjectId:r.SubjectId,sectionId:r.SectionId,campusId:r.CampusId,classYearId:r.ClassYearId});
 function teacherCapacity(data){
@@ -47,19 +48,20 @@ function diagnosePreview(data,entries,report,{clearExisting=false,solverStatus="
  const teachers=teacherCapacity(data),byTeacher=new Map(teachers.map(t=>[t.teacherId,t])),rows=new Map(data.assignments.map(r=>[r.SectionSubjectId,r]));
  const slots=data.timeSlots.filter(isTeachingSlot),rooms=data.rooms.filter(r=>r.IsActive);
  const usage=new Map();for(const [r] of groupLectures(entries))usage.set(r.TeacherId,(usage.get(r.TeacherId)||0)+1);
+ const parallelIds=new Set(parallelElectives(data).pairs.flatMap(p=>p.rows.map(r=>r.SectionSubjectId)));
  const issues=report.missingAssignments.map(item=>{
   const row=rows.get(item.sectionSubjectId);if(!row)return item;
   const t=byTeacher.get(row.TeacherId),missing=item.requiredHours-item.scheduledHours;
   const base={...item,teacherName:row.TeacherName,missingPeriods:missing,teacherRequired:t?.required,teacherCapacity:t?.capacity,teacherScheduled:usage.get(row.TeacherId)||0};
   if(assignmentProblem(row))return {...base,reason:assignmentProblem(row),action:"Open Section Subjects and correct the assignment or inactive resource.",reasonCode:"ASSIGNMENT"};
   if(t?.shortfall>0)return {...base,reason:t.teacherName+" needs at least "+t.required+" weekly lectures but the current rules allow at most "+t.capacity+". Shortage: "+t.shortfall+".",action:"Reassign at least "+t.shortfall+" weekly lectures to an eligible teacher, or review the teacher’s allowed periods if appropriate. Do not reduce subject requirements just to make the preview pass.",reasonCode:"TEACHER_CAPACITY"};
-  if(commonCohort(row,data.assignments).length||report.conflicts.some(c=>/parallel/i.test(c.type)&&c.sectionCode===row.SectionCode))return {...base,reason:"This assignment belongs to a shared or parallel scheduling arrangement. All linked sections, teachers and rooms must fit together.",action:"Review the linked teaching group or elective rule and rebuild unlocked lectures.",reasonCode:"LINKED"};
+  if(parallelIds.has(row.SectionSubjectId)||commonCohort(row,data.assignments).length||report.conflicts.some(c=>/parallel/i.test(c.type)&&c.sectionCode===row.SectionCode))return {...base,reason:"This assignment belongs to a shared or parallel scheduling arrangement. All linked sections, teachers and rooms must fit together.",action:"Review the linked teaching group or elective rule and rebuild unlocked lectures.",reasonCode:"LINKED"};
   const eligible=rooms.filter(r=>r.CampusId===row.CampusId&&(requiresLab(row)?r.IsLab:r.RoomId===row.DefaultRoomId));
   const counts={},freeSlots=new Set();let staticSlots=0;
   for(const slot of slots){
    let staticFit=false,fit=false;const blocked=new Set();
    for(const room of eligible){
-    const candidate={...row,...slot,RoomId:room.RoomId,ClassType:"Regular"};
+    const candidate={...row,...slot,AcademicSessionId:row.AcademicSessionId??row.SectionSessionId,RoomId:room.RoomId,ClassType:"Regular"};
     const staticProblems=lectureProblems([candidate],[],data);
     if(staticProblems.length){staticProblems.forEach(p=>blocked.add(p.type));continue;}
     staticFit=true;
