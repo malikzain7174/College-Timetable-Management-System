@@ -47,7 +47,7 @@ export function inspectBubble(image,b){
 
  // Estimate one shared translation from printed bubble outlines, never from selected ink.
  // Bounded search avoids snapping each individual answer to a neighboring mark.
-export function registerTemplate(image,template,{maxShift=16,minSamples=8}={}){
+export function registerTemplate(image,template,{maxShift=16,minSamples=8,minGain=null}={}){
  const {width:w,height:h,data}=image;
  const points=template.questions.flat();
  const sample=points.filter((_,i)=>i%Math.max(1,Math.floor(points.length/64))===0).slice(0,80);
@@ -73,9 +73,10 @@ export function registerTemplate(image,template,{maxShift=16,minSamples=8}={}){
  const base=score(0,0);let best={dx:0,dy:0,s:base};
  for(let dy=-limit;dy<=limit;dy++)for(let dx=-limit;dx<=limit;dx++){
   const s=score(dx,dy);
-  if(s>best.s)best={dx,dy,s};
+  // Prefer the smallest displacement when rasterization produces tied scores.
+  if(s>best.s+1e-8||(Math.abs(s-best.s)<=1e-8&&Math.hypot(dx,dy)<Math.hypot(best.dx,best.dy)))best={dx,dy,s};
  }
- if(best.s<8||best.s<base+Math.max(3,base*.2))return {template,dx:0,dy:0,confident:base>=8};
+ if(best.s<8||best.s<base+(minGain??Math.max(3,base*.2)))return {template,dx:0,dy:0,confident:base>=8};
  if(Math.abs(best.dx)===limit||Math.abs(best.dy)===limit)return {template,dx:0,dy:0,confident:false};
  const adjusted={...template,questions:template.questions.map(q=>q.map(b=>({...b,x:b.x+best.dx/w,y:b.y+best.dy/h})))};
  try{validateTemplate(adjusted,points.length/4);}catch{return {template,dx:0,dy:0,confident:false};}
@@ -121,7 +122,7 @@ export function refineTemplateAlignment(image,template){
  // Refine residual translation jointly across all four options of each row.
  // A common offset preserves option identity; a single dark mark cannot move one bubble.
  const refined={...adjusted,questions:adjusted.questions.map(q=>{
-  const local=registerTemplate(image,{questions:[q]},{maxShift:3,minSamples:4});
+  const local=registerTemplate(image,{questions:[q]},{maxShift:3,minSamples:4,minGain:1});
   return local.confident?local.template.questions[0]:q;
  })};
  try{validateTemplate(refined,template.questions.length);}catch{return {template:adjusted,dx:fx[0],dy:fy[0],confident:true,mode:"affine"};}
