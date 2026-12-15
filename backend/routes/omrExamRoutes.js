@@ -50,6 +50,12 @@ router.post('/:id/key/lock',async(req,res)=>{
  res.json({data});
 });
 const {parseSheet}=require('../omr/sheetValidation');
+const {compile}=require('../omr/results');
+async function ensureEditable(c,id){
+ await c.query('SELECT pg_advisory_xact_lock($1::int,$2::int)',[69123,id]);
+ const {rows}=await c.query('SELECT 1 FROM "OmrPublications" WHERE "ExamId"=$1',[id]);
+ if(rows.length)throw new HttpError(409,'Results approved; sheet intake and review are frozen.');
+}
 const {grade}=require('../omr/grading');
 async function sheetExam(c,req,id,lock=false){
  const {rows:[exam]}=await c.query('SELECT e.*, k."Answers", k."Revision", k."LockedAt" FROM "OmrExams" e JOIN "SectionSubjects" a USING ("SectionSubjectId") JOIN "OmrAnswerKeys" k USING ("ExamId") WHERE e."ExamId"=$1 AND ($2::int IS NULL OR a."TeacherId"=$2 AND a."IsActive"=1)'+(lock?' FOR SHARE OF e,a,k':''),[id,teacher(req)]);
@@ -61,6 +67,7 @@ router.post('/:id/sheets',async(req,res)=>{
  const id=positiveId(req.params.id,'exam');
  const data=await withPgTransaction(async c=>{
   const exam=await sheetExam(c,req,id,true);
+  await ensureEditable(c,id);
   const x=parseSheet(req.body,exam.QuestionCount);
   const {rows:[row]}=await c.query('INSERT INTO "OmrSheets" ("ExamId","RollNumber","FileHash","FileName","BatchId","Observations","KeyRevision","CreatedBy") VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8) ON CONFLICT DO NOTHING RETURNING "SheetId","RollNumber","BatchId"',[id,x.rollNumber,x.fileHash,x.fileName,x.batchId,JSON.stringify(x.observations),exam.Revision,req.user.userId]);
   if(!row)throw new HttpError(409,'Duplicate roll number or identical file in this examination.');
@@ -94,6 +101,7 @@ router.put('/:id/sheets/:sheetId/review',async(req,res)=>{
  const id=positiveId(req.params.id,'exam'),sheetId=positiveId(req.params.sheetId,'sheet');
  const data=await withPgTransaction(async c=>{
   const exam=await sheetExam(c,req,id,true);
+  await ensureEditable(c,id);
   const x=parseReview(req.body,exam.QuestionCount);
   const {rows:[sheet]}=await c.query('SELECT * FROM "OmrSheets" WHERE "ExamId"=$1 AND "SheetId"=$2 FOR UPDATE',[id,sheetId]);
   if(!sheet)throw new HttpError(404,'Sheet not found.');
@@ -129,5 +137,45 @@ router.get('/:id/sheets/:sheetId/evidence',async(req,res)=>{
   return row;
  });
  res.json({data:{mimeType:evidence.MimeType,image:evidence.ImageBytes.toString('base64'),template:evidence.Template}});
+});
+async function compilation(c,exam){
+ const {rows}=await c.query('SELECT "SheetId","RollNumber","KeyRevision","ReviewRevision","Observations","ReviewedObservations" FROM "OmrSheets" WHERE "ExamId"=$1 ORDER BY "SheetId" LIMIT 5001',[exam.ExamId]);
+ if(rows.length>5000)throw new HttpError(409,'Exam exceeds compilation limit of 5000 sheets.');
+ return compile(exam,rows);
+}
+router.get('/:id/results',async(req,res)=>{
+ const id=positiveId(req.params.id,'exam');
+ const data=await withPgTransaction(async c=>{
+  const exam=await sheetExam(c,req,id,true);
+  await c.query('SELECT pg_advisory_xact_lock($1::int,$2::int)',[69123,id]);
+  const {rows:[p]}=await c.query('SELECT "Snapshot","Digest","ApprovedAt","PublishedAt" FROM "OmrPublications" WHERE "ExamId"=$1',[id]);
+  if(p)return {snapshot:p.Snapshot,digest:p.Digest,status:p.PublishedAt?'published':'approved',approvedAt:p.ApprovedAt,publishedAt:p.PublishedAt,canApprove:req.user.role==='Admin'};
+  return {...await compilation(c,exam),status:'draft',canApprove:req.user.role==='Admin'};
+ });
+ res.json({data});
+});
+router.post('/:id/results/approve',async(req,res)=>{
+ if(req.user.role!=='Admin')throw new HttpError(403,'Administrator approval required.');
+ const id=positiveId(req.params.id,'exam');
+ await withPgTransaction(async c=>{
+  const exam=await sheetExam(c,req,id,true);
+  await ensureEditable(c,id);
+  const {snapshot,digest}=await compilation(c,exam);
+  if(!snapshot.studentCount||snapshot.pending)throw new HttpError(409,'All uploaded sheets must be verified before approval.');
+  if(req.body?.digest!==digest||req.body?.confirmedCount!==snapshot.studentCount)throw new HttpError(409,'Reload results and confirm the exact uploaded student count.');
+  await c.query('INSERT INTO "OmrPublications" ("ExamId","Snapshot","Digest","ApprovedBy") VALUES ($1,$2::jsonb,$3,$4)',[id,JSON.stringify(snapshot),digest,req.user.userId]);
+ });
+ res.status(201).json({success:true});
+});
+router.post('/:id/results/publish',async(req,res)=>{
+ if(req.user.role!=='Admin')throw new HttpError(403,'Administrator publishing required.');
+ const id=positiveId(req.params.id,'exam');
+ await withPgTransaction(async c=>{
+  await sheetExam(c,req,id,true);
+  await c.query('SELECT pg_advisory_xact_lock($1::int,$2::int)',[69123,id]);
+  const {rowCount}=await c.query('UPDATE "OmrPublications" SET "PublishedAt"=now(),"PublishedBy"=$2 WHERE "ExamId"=$1 AND "PublishedAt" IS NULL AND "Digest"=$3',[id,req.user.userId,req.body?.digest||'']);
+  if(!rowCount)throw new HttpError(409,'Approved unpublished snapshot not found.');
+ });
+ res.json({success:true});
 });
 module.exports=router;
