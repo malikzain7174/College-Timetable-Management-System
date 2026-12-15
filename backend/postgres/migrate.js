@@ -20,7 +20,8 @@ const migrations = [
   "011_parallel_electives",
   "012_omr_examinations",
   "013_omr_sheets",
-  "014_omr_review"
+  "014_omr_review",
+  "015_omr_evidence"
 ];
 const baseTables = [
   "AcademicSessions", "Campuses", "ClassYears", "Departments", "PasswordResetTokens",
