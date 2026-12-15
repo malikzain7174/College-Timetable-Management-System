@@ -1,4 +1,5 @@
 import {useState} from "react";
+import OmrReports from "./OmrReports";
 import {api,apiUrl} from "../config/api";
 export default function OmrResults({exam,onFreeze}){
  const base="/api/omr/exams/"+exam.ExamId+"/results";
@@ -14,6 +15,7 @@ export default function OmrResults({exam,onFreeze}){
  {data.status==="draft"&&data.canApprove&&<><label><input type="checkbox" checked={confirmed} disabled={busy||!!s.pending||!s.studentCount} onChange={e=>setConfirmed(e.target.checked)}/> I confirm all {s.studentCount} expected student sheets are included and verified.</label><p>Approval freezes intake and review. This version does not support reopening approved results.</p><button type="button" className="primary-action" disabled={busy||!confirmed||!!s.pending||!s.studentCount} onClick={()=>{if(window.confirm("Approve and freeze these results?"))run("approve");}}>Approve results</button></>}
  {data.status==="approved"&&data.canApprove&&<button type="button" className="primary-action" disabled={busy} onClick={()=>{if(window.confirm("Publish the approved result snapshot?"))run("publish");}}>Publish results</button>}
  {data.status==="published"&&<p role="status">Published internally on {new Date(data.publishedAt).toLocaleString()}.</p>}
+ <OmrReports key={data.digest+"-"+data.status} data={data}/>
  </>}
  </section>;
 }
