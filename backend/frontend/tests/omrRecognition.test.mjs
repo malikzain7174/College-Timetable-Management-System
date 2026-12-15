@@ -6,7 +6,8 @@ function image(marks=[]){
  const width=400,height=400,data=new Uint8ClampedArray(width*height*4).fill(255);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++)for(let i=0;i<4;i++){
   const b=template.questions[0][i],d=Math.hypot(x-b.x*width,y-b.y*height);
-  if((d>=13&&d<=15)||(marks[i]==="solid"&&d<=13)||(marks[i]==="partial"&&d<=13&&x<b.x*width)){
+  if(marks[i]==="faint"&&d<=10){const p=(y*width+x)*4;data[p]=data[p+1]=data[p+2]=220;}
+  if((marks[i]==="cross"&&d<=12&&(Math.abs((y-b.y*height)-(x-b.x*width))<=1.5||Math.abs((y-b.y*height)+(x-b.x*width))<=1.5))||(d>=13&&d<=15)||(marks[i]==="solid"&&d<=13)||(marks[i]==="partial"&&d<=13&&x<b.x*width)){
    const p=(y*width+x)*4;data[p]=data[p+1]=data[p+2]=0;
   }
  }
@@ -22,3 +23,8 @@ test("blank, multiple and partial markings",()=>{
  assert.equal(analyzeImage(image(["partial"]),template,1)[0].kind,"uncertain");
 });
 test("reject invalid template",()=>{assert.throws(()=>validateTemplate(template,2));assert.throws(()=>validateTemplate({questions:[[...template.questions[0].slice(0,3),template.questions[0][0]]]},1));});
+
+test("faint residual ink and crossing strokes remain unverified",()=>{
+ const faint=analyzeImage(image(["faint"]),template,1)[0];assert.equal(faint.kind,"uncertain");assert.equal(faint.bubbles[0].hint,"faint_or_erased");assert.equal(faint.verified,false);
+ const cross=analyzeImage(image(["cross"]),template,1)[0];assert.equal(cross.kind,"uncertain");assert.equal(cross.bubbles[0].hint,"possible_cross");assert.equal(cross.verified,false);
+});
