@@ -1,10 +1,13 @@
 import {useState} from "react";
+import OmrReview from "./OmrReview";
 import {api,apiUrl} from "../config/api";
 import {analyzeImage,decodeImage,validateTemplate} from "../services/omrRecognition";
 const err=e=>e.response?.data?.message||e.message||"Processing failed.";
 export default function OmrBatch({exam,disabled}){
  const base="/api/omr/exams/"+exam.ExamId+"/sheets";
  const [template,setTemplate]=useState(null),[rows,setRows]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState([]),[next,setNext]=useState(null);
+ const [review,setReview]=useState(null);
+ async function openReview(id){setBusy(true);setError("");try{const {data}=await api.get(apiUrl(base+"/"+id));setReview(data.data);}catch(e){setError(err(e));}finally{setBusy(false);}}
  const [batch,setBatch]=useState(()=>crypto.randomUUID());
  async function load(after=0){try{const {data}=await api.get(apiUrl(base),{params:{after}});setSaved(old=>after?[...old,...data.data]:data.data);setNext(data.next);}catch(e){setError(err(e));}}
  async function chooseTemplate(e){const f=e.target.files?.[0];e.target.value="";if(!f)return;setTemplate(null);setError("");try{if(f.size>200000)throw Error("Template too large.");setTemplate(validateTemplate(JSON.parse(await f.text()),exam.QuestionCount));}catch(e){setError(err(e));}}
@@ -35,7 +38,8 @@ export default function OmrBatch({exam,disabled}){
  <label>Student images (up to 250)<input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={busy||disabled} onChange={choose}/></label>
  {rows.length>0&&<><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"} onChange={e=>patch(r.id,{rollNumber:e.target.value})}/></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
  <h3>Saved student records</h3><button type="button" disabled={busy||disabled} onClick={()=>load()}>Refresh records</button>
- <div style={{overflowX:"auto"}}><table><thead><tr><th>Roll number</th><th>Review required</th><th>Final marks</th></tr></thead><tbody>{saved.map(s=><tr key={s.SheetId}><td>{s.RollNumber}</td><td>{s.counts.review}</td><td>{s.finalMarks??"Pending"}</td></tr>)}</tbody></table></div>
+ <div style={{overflowX:"auto"}}><table><thead><tr><th>Roll number</th><th>Review required</th><th>Correct</th><th>Wrong</th><th>Invalid</th><th>Blank</th><th>Final marks</th><th>Action</th></tr></thead><tbody>{saved.map(s=><tr key={s.SheetId}><td>{s.RollNumber}</td><td>{s.counts.review}</td><td>{s.counts.correct}</td><td>{s.counts.wrong}</td><td>{s.counts.invalid}</td><td>{s.counts.blank}</td><td>{s.finalMarks??"Pending"}</td><td><button type="button" disabled={busy||!!review} onClick={()=>openReview(s.SheetId)}>Review</button></td></tr>)}</tbody></table></div>
  {next&&<button type="button" disabled={busy||disabled} onClick={()=>load(next)}>Load more</button>}
+ {review&&<OmrReview key={review.SheetId} base={base} sheet={review} onSaved={()=>load()} onClose={()=>setReview(null)}/>}
  </section>;
 }
