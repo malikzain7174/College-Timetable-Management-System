@@ -1,0 +1,54 @@
+name: OMR dependency security
+on:
+  pull_request:
+    paths:
+      - 'backend/package*.json'
+      - 'backend/frontend/package*.json'
+      - '.github/workflows/omr-dependency-security.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Record current audit reports
+        run: |
+          mkdir -p security-reports
+          npm audit --prefix backend --json > security-reports/backend-before.json || true
+          npm audit --prefix backend/frontend --json > security-reports/frontend-before.json || true
+      - name: Generate compatible security updates
+        run: |
+          npm audit fix --package-lock-only --prefix backend || true
+          npm audit fix --package-lock-only --prefix backend/frontend || true
+          git diff -- backend/package.json backend/package-lock.json backend/frontend/package.json backend/frontend/package-lock.json > security-reports/dependency-fix.patch
+          cp backend/package-lock.json security-reports/backend-package-lock.json
+          cp backend/frontend/package-lock.json security-reports/frontend-package-lock.json
+      - name: Validate patched dependencies and application
+        run: |
+          npm ci --prefix backend
+          npm test --prefix backend
+          npm ci --prefix backend/frontend
+          npm run lint --prefix backend/frontend
+          npm run build --prefix backend/frontend
+      - name: Check remaining security findings
+        if: always()
+        run: |
+          set +e
+          npm audit --prefix backend --audit-level=high --json > security-reports/backend-after.json
+          a=$?
+          npm audit --prefix backend/frontend --audit-level=high --json > security-reports/frontend-after.json
+          b=$?
+          test "$a" -eq 0 && test "$b" -eq 0
+      - name: Upload proposed lockfiles and audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omr-security-remediation
+          path: security-reports/
+          retention-days: 7
