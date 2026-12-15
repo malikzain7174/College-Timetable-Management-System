@@ -34,7 +34,11 @@ app.use(cors((req, callback) => {
     }
     callback(null, { origin: origin || false });
 }));
-app.use(express.json({ limit: "1mb" }));
+const defaultJson = express.json({ limit: "1mb" });
+app.use((req,res,next)=>{
+    if(req.method==="PUT" && /^\/api\/omr\/exams\/\d+\/sheets\/\d+\/evidence\/?$/.test(req.path)) return next();
+    return defaultJson(req,res,next);
+});
 
 async function health(req, res) {
     res.set("Cache-Control", "no-store");
