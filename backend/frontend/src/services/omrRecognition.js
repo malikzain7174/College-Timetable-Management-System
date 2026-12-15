@@ -41,6 +41,44 @@ export function inspectBubble(image,b){
  const hint=kind!=="uncertain"?null:background<100?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":cross?"possible_cross":faint>=.12&&fill<.65?"faint_or_erased":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
  return {fill,core,edge,coverage,background,kind,hint,imbalance};
 }
+
+ // Estimate one shared translation from printed bubble outlines, never from selected ink.
+ // Bounded search avoids snapping each individual answer to a neighboring mark.
+export function registerTemplate(image,template){
+ const {width:w,height:h,data}=image;
+ const points=template.questions.flat();
+ const sample=points.filter((_,i)=>i%Math.max(1,Math.floor(points.length/64))===0).slice(0,80);
+ const radius=Math.min(...sample.map(b=>b.r*Math.min(w,h)));
+ const limit=Math.min(16,Math.floor(radius*.65));
+ if(limit<2||sample.length<8)return {template,dx:0,dy:0,confident:false};
+ const luminance=(x,y)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=w||y>=h)return null;const i=(y*w+x)*4;return .299*data[i]+.587*data[i+1]+.114*data[i+2];};
+ function score(dx,dy){
+  let sum=0,n=0;
+  for(const b of sample){
+   const r=b.r*Math.min(w,h),x=b.x*w+dx,y=b.y*h+dy;
+   let contrast=0,valid=0;
+   for(let k=0;k<12;k++){
+    const a=k*Math.PI/6,cs=Math.cos(a),sn=Math.sin(a);
+    const ring=luminance(x+r*cs,y+r*sn),inside=luminance(x+.65*r*cs,y+.65*r*sn),outside=luminance(x+1.3*r*cs,y+1.3*r*sn);
+    if(ring===null||inside===null||outside===null)continue;
+    contrast+=Math.max(0,Math.min(inside,outside)-ring);valid++;
+   }
+   if(valid===12){sum+=contrast/valid;n++;}
+  }
+  return n>=sample.length*.9?sum/n:0;
+ }
+ const base=score(0,0);let best={dx:0,dy:0,s:base};
+ for(let dy=-limit;dy<=limit;dy++)for(let dx=-limit;dx<=limit;dx++){
+  const s=score(dx,dy);
+  if(s>best.s)best={dx,dy,s};
+ }
+ if(best.s<8||best.s<base+Math.max(3,base*.2))return {template,dx:0,dy:0,confident:base>=8};
+ if(Math.abs(best.dx)===limit||Math.abs(best.dy)===limit)return {template,dx:0,dy:0,confident:false};
+ const adjusted={...template,questions:template.questions.map(q=>q.map(b=>({...b,x:b.x+best.dx/w,y:b.y+best.dy/h})))};
+ try{validateTemplate(adjusted,points.length/4);}catch{return {template,dx:0,dy:0,confident:false};}
+ return {template:adjusted,dx:best.dx,dy:best.dy,confident:true};
+}
+
 export function analyzeImage(image,template,count){
  validateTemplate(template,count);
  if(!image||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.width<1||image.height<1||image.data?.length!==image.width*image.height*4)throw Error("Invalid image data.");
