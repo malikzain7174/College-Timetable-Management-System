@@ -1,0 +1,41 @@
+import {useState} from "react";
+import {api,apiUrl} from "../config/api";
+import {analyzeImage,decodeImage,validateTemplate} from "../services/omrRecognition";
+const err=e=>e.response?.data?.message||e.message||"Processing failed.";
+export default function OmrBatch({exam,disabled}){
+ const base="/api/omr/exams/"+exam.ExamId+"/sheets";
+ const [template,setTemplate]=useState(null),[rows,setRows]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState([]),[next,setNext]=useState(null);
+ const [batch,setBatch]=useState(()=>crypto.randomUUID());
+ async function load(after=0){try{const {data}=await api.get(apiUrl(base),{params:{after}});setSaved(old=>after?[...old,...data.data]:data.data);setNext(data.next);}catch(e){setError(err(e));}}
+ async function chooseTemplate(e){const f=e.target.files?.[0];e.target.value="";if(!f)return;setTemplate(null);setError("");try{if(f.size>200000)throw Error("Template too large.");setTemplate(validateTemplate(JSON.parse(await f.text()),exam.QuestionCount));}catch(e){setError(err(e));}}
+ function choose(e){const files=Array.from(e.target.files||[]);e.target.value="";setError("");if(files.length>250){setError("Select up to 250 images per batch.");return;}setBatch(crypto.randomUUID());setRows(files.map((file,i)=>({id:i,file,rollNumber:"",status:"ready"})));}
+ function patch(id,changes){setRows(old=>old.map(r=>r.id===id?{...r,...changes}:r));}
+ async function process(){
+  if(busy||disabled||!template)return;
+  const pending=rows.filter(r=>r.status!=="saved");
+  if(pending.some(r=>!/^[A-Za-z0-9_-]{1,40}$/.test(r.rollNumber))||new Set(rows.map(r=>r.rollNumber)).size!==rows.length){setError("Enter a unique roll number for each sheet.");return;}
+  setBusy(true);setError("");
+  try{for(const r of pending){
+   patch(r.id,{status:"processing",error:""});
+   try{
+    const image=await decodeImage(r.file);
+    const observations=analyzeImage(image,template,exam.QuestionCount).map(o=>({kind:o.kind,option:o.kind==="solid"?o.option:null}));
+    const hash=await crypto.subtle.digest("SHA-256",await r.file.arrayBuffer());
+    const fileHash=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+    await api.post(apiUrl(base),{rollNumber:r.rollNumber,fileName:r.file.name,fileHash,batchId:batch,observations});
+    patch(r.id,{status:"saved"});
+   }catch(e){patch(r.id,{status:"failed",error:err(e)});}
+  }await load();}finally{setBusy(false);}
+ }
+ const done=rows.filter(r=>r.status==="saved").length;
+ return <section className="panel" style={{marginTop:16}}>
+ <h2>Bulk student OMR sheets</h2><p>Images are analyzed locally, then unverified recognition records are saved. All answers require review before final marks.</p>
+ {error&&<p role="alert" className="app-error">{error}</p>}
+ <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled} onChange={chooseTemplate}/></label>
+ <label>Student images (up to 250)<input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={busy||disabled} onChange={choose}/></label>
+ {rows.length>0&&<><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"} onChange={e=>patch(r.id,{rollNumber:e.target.value})}/></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
+ <h3>Saved student records</h3><button type="button" disabled={busy||disabled} onClick={()=>load()}>Refresh records</button>
+ <div style={{overflowX:"auto"}}><table><thead><tr><th>Roll number</th><th>Review required</th><th>Final marks</th></tr></thead><tbody>{saved.map(s=><tr key={s.SheetId}><td>{s.RollNumber}</td><td>{s.counts.review}</td><td>{s.finalMarks??"Pending"}</td></tr>)}</tbody></table></div>
+ {next&&<button type="button" disabled={busy||disabled} onClick={()=>load(next)}>Load more</button>}
+ </section>;
+}
