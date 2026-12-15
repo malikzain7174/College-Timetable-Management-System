@@ -7,7 +7,7 @@ import {recognizePrintedRoll,supportsPrintedRoll} from "../services/omrTextRoll"
 import {recognizeRollNumber} from "../services/omrRollNumber";
 import OmrReview from "./OmrReview";
 import {api,apiUrl} from "../config/api";
-import {analyzeImage,decodeImage,validateTemplate} from "../services/omrRecognition";
+import {analyzeImage,decodeImage,validateTemplate,registerTemplate} from "../services/omrRecognition";
 const readBase64=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("Unable to read original scan."));reader.readAsDataURL(file);});
 const err=e=>e.response?.data?.message||e.message||"Processing failed.";
 export default function OmrBatch({exam,disabled}){
@@ -63,18 +63,21 @@ export default function OmrBatch({exam,disabled}){
    patch(r.id,{status:"processing",error:""});
    try{
     const image=await decodeImage(r.file);
-    const observations=analyzeImage(image,template,exam.QuestionCount).map(o=>({kind:o.kind,option:o.kind==="solid"?o.option:null,diagnostics:o.bubbles.map(b=>({...b,fill:Number(b.fill.toFixed(4)),core:Number(b.core.toFixed(4)),edge:Number(b.edge.toFixed(4)),coverage:Number(b.coverage.toFixed(4)),imbalance:Number(b.imbalance.toFixed(4)),background:Number(b.background.toFixed(2))}))}));
+    const registration=r.registration??registerTemplate(image,template);
+    const aligned=registration.template;
+    const reliable=registration.confident||exam.QuestionCount<2;
+    const observations=analyzeImage(image,aligned,exam.QuestionCount).map(o=>({kind:reliable?o.kind:"uncertain",option:reliable&&o.kind==="solid"?o.option:null,diagnostics:o.bubbles.map(b=>({...b,fill:Number(b.fill.toFixed(4)),core:Number(b.core.toFixed(4)),edge:Number(b.edge.toFixed(4)),coverage:Number(b.coverage.toFixed(4)),imbalance:Number(b.imbalance.toFixed(4)),background:Number(b.background.toFixed(2))}))}));
     const hash=await crypto.subtle.digest("SHA-256",await r.file.arrayBuffer());
     const fileHash=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
     let sheetId=r.sheetId;
     if(!sheetId){
      const {data}=await api.post(apiUrl(base),{rollNumber:r.rollNumber,fileName:r.file.name,fileHash,batchId:batch,observations});
-     sheetId=data.data.SheetId;patch(r.id,{sheetId});
+     sheetId=data.data.SheetId;patch(r.id,{sheetId,registration});
     }
     if(r.file.size<=3145728){
-     try{await api.put(apiUrl(base+"/"+sheetId+"/evidence"),{image:await readBase64(r.file),mimeType:r.file.type,template});}
+     try{await api.put(apiUrl(base+"/"+sheetId+"/evidence"),{image:await readBase64(r.file),mimeType:r.file.type,template:aligned});}
      catch(e){patch(r.id,{status:"failed",error:"Record saved; evidence upload failed: "+err(e)});continue;}
-     patch(r.id,{status:"saved",error:""});
+     patch(r.id,{status:"saved",error:reliable?"":"Alignment not confidently detected. Inspect every answer manually or use a better aligned scan."});
     }else patch(r.id,{status:"saved",error:"Original exceeds 3 MB evidence limit; retain it for manual review."});
    }catch(e){patch(r.id,{status:"failed",error:err(e)});}
   }await load();}finally{setBusy(false);}
@@ -83,9 +86,9 @@ export default function OmrBatch({exam,disabled}){
  return <section className="panel" style={{marginTop:16}}>
  <h2>Bulk student OMR sheets</h2><p>Images are analyzed locally, then unverified recognition records are saved. All answers require review before final marks. Original images up to 3 MB are retained for visual verification.</p>
  {error&&<p role="alert" className="app-error">{error}</p>}
- <OmrCalibration count={exam.QuestionCount} disabled={busy||disabled||rows.some(r=>r.status==="saved")} onApply={setTemplate}/>
+ <OmrCalibration count={exam.QuestionCount} disabled={busy||disabled||rows.some(r=>r.status==="saved"||!!r.sheetId)} onApply={setTemplate}/>
  <p role="status">{template?"Template ready":"No template selected"}</p>
- <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled||rows.some(r=>r.status==="saved")} onChange={chooseTemplate}/></label>
+ <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled||rows.some(r=>r.status==="saved"||!!r.sheetId)} onChange={chooseTemplate}/></label>
  <label>Roll number recognition method <select value={rollMode} disabled={busy||disabled} onChange={e=>{setRollMode(e.target.value);setTextRegion(null);}}><option value="bubble">Digit bubbles</option><option value="text" disabled={!ocrAvailable}>Printed number (experimental OCR)</option><option value="handwritten" disabled={!serverOcr}>Handwritten number (experimental, server required)</option></select></label>
  {rollMode==="bubble"?<OmrRollCalibration disabled={busy||disabled} onApply={setRollGrid}/>:<OmrTextCalibration key={rollMode} mode={rollMode==="handwritten"?"handwritten":"printed"} disabled={busy||disabled} onApply={setTextRegion} serverRecognize={serverRecognize}/>}
  {!ocrAvailable&&<p>Printed OCR unavailable in this browser and server. Bubble recognition and manual entry remain available.</p>}
