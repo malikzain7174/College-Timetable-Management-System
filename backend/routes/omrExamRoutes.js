@@ -178,4 +178,13 @@ router.post('/:id/results/publish',async(req,res)=>{
  });
  res.json({success:true});
 });
+const {renderPdf}=require('../omr/pdfImport');
+router.post('/:id/pdf-page',express.raw({type:'application/pdf',limit:'4mb'}),async(req,res)=>{
+ const id=positiveId(req.params.id,'exam');
+ await withPgTransaction(async c=>{await sheetExam(c,req,id,true);});
+ const page=Number(req.query.page||1);
+ const result=await renderPdf(req.body,page);
+ res.set('Cache-Control','no-store');
+ res.json({data:{page,count:result.count,image:result.bytes.toString('base64')}});
+});
 module.exports=router;
