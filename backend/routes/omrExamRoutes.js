@@ -187,4 +187,16 @@ router.post('/:id/pdf-page',express.raw({type:'application/pdf',limit:'4mb'}),as
  res.set('Cache-Control','no-store');
  res.json({data:{page,count:result.count,image:result.bytes.toString('base64')}});
 });
+const {recognizeCrop}=require('../omr/textRecognition');
+router.get('/:id/ocr-capability',async(req,res)=>{
+ const id=positiveId(req.params.id,'exam');
+ await withPgTransaction(async c=>{await sheetExam(c,req,id,true);});
+ res.set('Cache-Control','no-store').json({data:{enabled:process.env.OMR_ENABLE_TESSERACT==='YES'}});
+});
+router.post('/:id/ocr-roll',express.raw({type:'image/png',limit:'1mb'}),async(req,res)=>{
+ const id=positiveId(req.params.id,'exam');
+ await withPgTransaction(async c=>{await sheetExam(c,req,id,true);});
+ const result=await recognizeCrop(req.body,Number(req.query.digits));
+ res.set('Cache-Control','no-store').json({data:result});
+});
 module.exports=router;
