@@ -4,10 +4,10 @@ import OmrCalibration from "./OmrCalibration";
 import OmrRollCalibration from "./OmrRollCalibration";
 import OmrTextCalibration from "./OmrTextCalibration";
 import {recognizePrintedRoll,supportsPrintedRoll} from "../services/omrTextRoll";
-import {recognizeRollNumber} from "../services/omrRollNumber";
+import {runOmrWorker} from "../services/omrWorkerClient";
 import OmrReview from "./OmrReview";
 import {api,apiUrl} from "../config/api";
-import {analyzeImage,decodeImage,validateTemplate,refineTemplateAlignment} from "../services/omrRecognition";
+import {decodeImage,validateTemplate} from "../services/omrRecognition";
 const readBase64=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("Unable to read original scan."));reader.readAsDataURL(file);});
 const err=e=>e.response?.data?.message||e.message||"Processing failed.";
 export default function OmrBatch({exam,disabled}){
@@ -49,7 +49,7 @@ export default function OmrBatch({exam,disabled}){
   try{for(const r of rows.filter(r=>r.status!=="saved"&&!r.confirmed&&!r.sheetId)){
    try{const image=await decodeImage(r.file);
     if(Math.abs((image.width/image.height)/config.aspectRatio-1)>.025)throw Error("Scan dimensions do not match roll number calibration.");
-    const result=rollMode!=="bubble"?await recognizePrintedRoll(image,config.region,config.digits,serverRecognize,rollMode==="handwritten"?"handwritten":"printed"):recognizeRollNumber(image,config.grid);
+    const result=rollMode!=="bubble"?await recognizePrintedRoll(image,config.region,config.digits,serverRecognize,rollMode==="handwritten"?"handwritten":"printed"):await runOmrWorker({operation:"roll",image,grid:config.grid});
     patch(r.id,{candidate:result.candidate,rollNumber:result.complete?result.candidate:"",confirmed:false,rollError:result.complete?"":"Unclear digit: verify manually."});
    }catch(e){patch(r.id,{candidate:"",rollError:err(e),confirmed:false});}
   }}finally{setBusy(false);}
@@ -63,10 +63,11 @@ export default function OmrBatch({exam,disabled}){
    patch(r.id,{status:"processing",error:""});
    try{
     const image=await decodeImage(r.file);
-    const registration=r.registration??refineTemplateAlignment(image,template);
+    const processed=await runOmrWorker({operation:"answers",image,template,count:exam.QuestionCount,registration:r.registration});
+    const registration=processed.registration;
     const aligned=registration.template;
     const reliable=registration.confident||exam.QuestionCount<2;
-    const observations=analyzeImage(image,aligned,exam.QuestionCount).map(o=>({kind:reliable?o.kind:"uncertain",option:reliable&&o.kind==="solid"?o.option:null,diagnostics:o.bubbles.map(b=>({...b,fill:Number(b.fill.toFixed(4)),core:Number(b.core.toFixed(4)),edge:Number(b.edge.toFixed(4)),coverage:Number(b.coverage.toFixed(4)),imbalance:Number(b.imbalance.toFixed(4)),background:Number(b.background.toFixed(2))}))}));
+    const observations=processed.observations.map(o=>({kind:reliable?o.kind:"uncertain",option:reliable&&o.kind==="solid"?o.option:null,diagnostics:o.bubbles.map(b=>({...b,fill:Number(b.fill.toFixed(4)),core:Number(b.core.toFixed(4)),edge:Number(b.edge.toFixed(4)),coverage:Number(b.coverage.toFixed(4)),imbalance:Number(b.imbalance.toFixed(4)),background:Number(b.background.toFixed(2))}))}));
     const hash=await crypto.subtle.digest("SHA-256",await r.file.arrayBuffer());
     const fileHash=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
     let sheetId=r.sheetId;
