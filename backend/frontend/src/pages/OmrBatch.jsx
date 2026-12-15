@@ -1,4 +1,5 @@
 import {useState} from "react";
+import OmrCalibration from "./OmrCalibration";
 import OmrReview from "./OmrReview";
 import {api,apiUrl} from "../config/api";
 import {analyzeImage,decodeImage,validateTemplate} from "../services/omrRecognition";
@@ -34,7 +35,9 @@ export default function OmrBatch({exam,disabled}){
  return <section className="panel" style={{marginTop:16}}>
  <h2>Bulk student OMR sheets</h2><p>Images are analyzed locally, then unverified recognition records are saved. All answers require review before final marks.</p>
  {error&&<p role="alert" className="app-error">{error}</p>}
- <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled} onChange={chooseTemplate}/></label>
+ <OmrCalibration count={exam.QuestionCount} disabled={busy||disabled||rows.some(r=>r.status==="saved")} onApply={setTemplate}/>
+ <p role="status">{template?"Template ready":"No template selected"}</p>
+ <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled||rows.some(r=>r.status==="saved")} onChange={chooseTemplate}/></label>
  <label>Student images (up to 250)<input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={busy||disabled} onChange={choose}/></label>
  {rows.length>0&&<><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"} onChange={e=>patch(r.id,{rollNumber:e.target.value})}/></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
  <h3>Saved student records</h3><button type="button" disabled={busy||disabled} onClick={()=>load()}>Refresh records</button>
