@@ -46,7 +46,7 @@ async function main(){
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await login(page,base,"ci-browser-admin",password);
  await page.getByRole("heading",{name:"Dashboard",exact:true}).waitFor();
- const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings"];
+ const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings","/omr-exams"];
  for(const route of routes){
    await page.goto(base+route);
    await page.locator(".main-content h1").waitFor();
@@ -55,6 +55,28 @@ async function main(){
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    assert.equal(overflow,false,"Desktop viewport overflow at "+route);
  }
+ await page.goto(base+"/omr-exams");
+ await page.getByRole("heading",{name:"Examination & OMR",exact:true}).waitFor();
+ const assignment=page.getByLabel("Class and subject");
+ await assignment.locator("option").nth(1).waitFor({state:"attached"});
+ await assignment.selectOption({index:1});
+ const examTitle="Browser OMR QA "+Date.now();
+ await page.getByLabel("Exam title").fill(examTitle);
+ await page.getByLabel("Exam date").fill("2026-01-01");
+ await page.getByLabel("MCQs",{exact:true}).fill("4");
+ await page.getByRole("button",{name:"Create exam",exact:true}).click();
+ await page.getByRole("heading",{name:"Master key: "+examTitle,exact:true}).waitFor();
+ await page.getByLabel("Answers",{exact:true}).fill("ABCD");
+ await page.getByRole("button",{name:"Save draft",exact:true}).click();
+ await page.getByText("Draft saved. Verify and lock when ready.",{exact:true}).waitFor();
+ page.removeAllListeners("dialog");
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Verify and lock",exact:true}).click();
+ await page.getByText("Answer key locked.",{exact:true}).waitFor();
+ assert.equal(await page.getByLabel("Answers",{exact:true}).isDisabled(),true);
+ await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).waitFor();
+ await page.screenshot({path:path.join(out,"omr-exam-desktop.png"),fullPage:true});
+ page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await page.goto(base+"/subjects");
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Elective",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
