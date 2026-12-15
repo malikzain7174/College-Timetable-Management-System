@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {api,apiUrl} from "../config/api";
+import OmrScanKey from "./OmrScanKey";
 const base="/api/omr/exams";
 const message=e=>e.response?.data?.message||e.message||"Request failed.";
 const normalized=s=>s.toUpperCase().replace(/[\s,]+/g,"");
@@ -36,6 +37,6 @@ export default function OmrExams(){
  <p>{letters.length} / {selected.QuestionCount} answers {valid?"· Valid":"· Check count and allowed letters"}</p>
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(78px,1fr))",gap:8}}>{Array.from({length:selected.QuestionCount},(_,i)=><div key={i} style={{border:"1px solid #999",borderRadius:6,padding:8}}>Q{i+1}: <strong>{letters[i]||"?"}</strong></div>)}</div>
  <p><button className="primary-action" type="button" disabled={busy||locked||!valid||!dirty} onClick={save}>Save draft</button>{" "}<button type="button" disabled={busy||locked||!valid||dirty||!key.Revision} onClick={lock}>Verify and lock</button></p>
- <p>Scanned keys and student sheet processing are not enabled yet.</p></section>}
+ {!locked&&<OmrScanKey key={selected.ExamId} count={selected.QuestionCount} onImport={setAnswers}/>}<p>PDF import and student sheet processing are not enabled yet.</p></section>}
  </section>;
 }
