@@ -21,11 +21,11 @@ export default function OmrExams(){
  async function save(){await run(async()=>{const {data}=await api.put(apiUrl(base+"/"+selected.ExamId+"/key"),{answers:letters});setKey(data.data);setAnswers(data.data.Answers);await refresh();setNotice("Draft saved. Verify and lock when ready.");});}
  async function lock(){if(!window.confirm("Lock this verified answer key? It cannot be edited afterwards."))return;await run(async()=>{const {data}=await api.post(apiUrl(base+"/"+selected.ExamId+"/key/lock"),{revision:key.Revision});setKey(data.data);await refresh();setNotice("Answer key locked.");});}
  return <section>
- <header className="topbar"><div><h1>Examination &amp; OMR</h1><p>Create exams and verify master answer keys.</p></div></header>
+ <header className="topbar"><div><h1>Examination &amp; OMR</h1><p>Choose any active class and subject, create an examination, check OMR sheets and compile results. Teachers can manage examinations they create, regardless of teaching assignment.</p></div></header>
  {error&&<p className="app-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  <section className="panel"><h2>Create examination</h2>
  <form onSubmit={create} style={{display:"grid",gap:12,gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))"}}>
- <label>Class and subject<select required disabled={busy||loading} value={form.sectionSubjectId} onChange={e=>change("sectionSubjectId",e.target.value)}><option value="">Select assignment</option>{assignments.map(a=><option key={a.SectionSubjectId} value={a.SectionSubjectId}>{a.SectionCode} · {a.SubjectName}</option>)}</select></label>
+ <label>Class and subject<select required disabled={busy||loading} value={form.sectionSubjectId} onChange={e=>change("sectionSubjectId",e.target.value)}><option value="">Select class and subject</option>{assignments.map(a=><option key={a.SectionSubjectId} value={a.SectionSubjectId}>{a.SectionCode} · {a.SubjectName}</option>)}</select></label>
  <label>Exam title<input required maxLength={150} value={form.title} onChange={e=>change("title",e.target.value)}/></label>
  <label>Exam date<input required type="date" value={form.examDate} onChange={e=>change("examDate",e.target.value)}/></label>
  <label>MCQs<input required type="number" min="1" max="300" value={form.questionCount} onChange={e=>change("questionCount",e.target.value)}/></label>
