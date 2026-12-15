@@ -8,14 +8,14 @@ test('OMR HTTP lifecycle with real PostgreSQL', {skip:process.env.OMR_HTTP_ACCEP
  assert.equal(urlConfig.hostname,'localhost','Disposable local database required');
  assert.equal(urlConfig.pathname,'/timetable_test','Disposable test database required');
  const pool=getPgPool();
- let server,examId;
+ let server,examId,teacherExamId;
  try{
   const {rows:[fixture]}=await pool.query('SELECT a."SectionSubjectId",a."TeacherId",u."UserId" FROM "SectionSubjects" a CROSS JOIN "Users" u WHERE a."IsActive"=1 AND a."TeacherId" IS NOT NULL LIMIT 1');
   assert.ok(fixture,'Seeded subject assignment and user required');
   const app=express();
   app.use(express.json());
   // Test-only identity injection: real router and database, not session authentication.
-  app.use((req,res,next)=>{req.user={userId:fixture.UserId,role:req.get('x-test-role')||'Admin',teacherId:req.get('x-test-outsider')?2147483647:fixture.TeacherId};next();});
+  app.use((req,res,next)=>{req.user={userId:req.get('x-test-outsider')?2147483647:fixture.UserId,role:req.get('x-test-role')||'Admin',teacherId:req.get('x-test-outsider')?2147483647:fixture.TeacherId};next();});
   app.use('/omr',require('../routes/omrExamRoutes'));
   app.use((err,req,res,next)=>res.status(err.statusCode||err.status||500).json({message:err.message}));
   server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
@@ -24,6 +24,18 @@ test('OMR HTTP lifecycle with real PostgreSQL', {skip:process.env.OMR_HTTP_ACCEP
    const res=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...headers},body:body===undefined?undefined:JSON.stringify(body)});
    const json=await res.json();assert.equal(res.status,status,JSON.stringify(json));return json.data;
   }
+  const teacherHeaders={'x-test-role':'Teacher'};
+  const {rows:[other]}=await pool.query('SELECT a."SectionSubjectId" FROM "SectionSubjects" a JOIN "Sections" s USING ("SectionId") WHERE a."IsActive"=1 AND s."IsActive"=1 AND a."TeacherId" IS DISTINCT FROM $1 LIMIT 1',[fixture.TeacherId]);
+  const assignment=other?.SectionSubjectId??fixture.SectionSubjectId;
+  const teacherAssignments=await call('GET','/assignments',undefined,200,teacherHeaders);
+  assert.ok(teacherAssignments.some(a=>a.SectionSubjectId===assignment));
+  const teacherExam=await call('POST','/',{sectionSubjectId:assignment,title:'Independent teacher assessment '+randomUUID(),examDate:'2026-01-01',questionCount:4,marksPerCorrect:1},201,teacherHeaders);
+  teacherExamId=teacherExam.ExamId;
+  const teacherUrl='/'+teacherExamId;
+  const tk=await call('PUT',teacherUrl+'/key',{answers:'ABCD'},200,teacherHeaders);
+  await call('POST',teacherUrl+'/key/lock',{revision:tk.Revision},200,teacherHeaders);
+  await call('GET',teacherUrl+'/results',undefined,200,teacherHeaders);
+  await call('GET',teacherUrl+'/key',undefined,404,{'x-test-role':'Teacher','x-test-outsider':'1'});
   const exam=await call('POST','/',{sectionSubjectId:fixture.SectionSubjectId,title:'Synthetic OMR acceptance '+randomUUID(),examDate:'2026-01-01',questionCount:4,marksPerCorrect:1},201);
   examId=exam.ExamId;const url='/'+examId;
   await call('GET',url+'/key',undefined,404,{'x-test-role':'Teacher','x-test-outsider':'1'});
@@ -49,6 +61,7 @@ test('OMR HTTP lifecycle with real PostgreSQL', {skip:process.env.OMR_HTTP_ACCEP
   const published=await call('GET',url+'/results');assert.equal(published.status,'published');assert.equal(published.snapshot.rows[0].marks,1);
  }finally{
   if(server)await new Promise(resolve=>server.close(resolve));
+  if(teacherExamId){await pool.query('DELETE FROM "OmrAnswerKeys" WHERE "ExamId"=$1',[teacherExamId]);await pool.query('DELETE FROM "OmrExams" WHERE "ExamId"=$1',[teacherExamId]);}
   if(examId){
    await pool.query('DELETE FROM "OmrPublications" WHERE "ExamId"=$1',[examId]);
    await pool.query('DELETE FROM "OmrReviewAudit" WHERE "SheetId" IN (SELECT "SheetId" FROM "OmrSheets" WHERE "ExamId"=$1)',[examId]);
