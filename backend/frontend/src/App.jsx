@@ -8,6 +8,7 @@ import Subjects from "./pages/Subjects";
 import Teachers from "./pages/Teachers";
 import TeacherAccounts from "./pages/TeacherAccounts";
 import AcademicOperations from "./pages/AcademicOperations";
+import OmrExams from "./pages/OmrExams";
 import WorkspaceSettings from "./pages/WorkspaceSettings";
 import Departments from "./pages/Departments";
 import Rooms from "./pages/Rooms";
@@ -348,6 +349,7 @@ function Workspace({ user, onSignOut }) {
                          const [,label,icon]=pages.find(item=>item[0]===path);
                          return <NavLink key={path} to={path} className={linkClass} onClick={closeMenu}><span aria-hidden="true">{icon} </span>{label}</NavLink>;
                        })}</div>)}
+                    <NavLink to="/omr-exams" className={linkClass} onClick={closeMenu}>📝 Examination &amp; OMR</NavLink>
                 </nav>
                 <div className="workspace-account"><span>{user.username}</span><small>{admin?"Administrator":"Teacher"}</small><button type="button" className="sidebar-signout" onClick={onSignOut}>Sign out</button></div>
             </aside>
@@ -355,6 +357,7 @@ function Workspace({ user, onSignOut }) {
                 <Routes>
                     <Route path="/" element={admin ? <Dashboard user={user} /> : <TeacherTimetable />} />
                     {admin && pages.map(([path, , , Page]) => <Route key={path} path={path} element={<Page />} />)}
+                    <Route path="/omr-exams" element={<OmrExams />} />
                     <Route path="*" element={<section><h1>Page not found</h1><Link to="/">Return to {admin ? "Dashboard" : "My Timetable"}</Link></section>} />
                 </Routes>
             </main>
