@@ -20,14 +20,17 @@ export function inspectBubble(image,b){
  for(let y=Math.floor(cy-r*1.4);y<=Math.ceil(cy+r*1.4);y++)for(let x=Math.floor(cx-r*1.4);x<=Math.ceil(cx+r*1.4);x++){
   const d=Math.hypot(x-cx,y-cy)/r;if(d>1.4)continue;
   const i=(y*w+x)*4,v=.299*data[i]+.587*data[i+1]+.114*data[i+2];
-  if(d>=1.15){bg+=v;n++;}else if(d<=.88)pixels.push({d,v});
+  if(d>=1.15){bg+=v;n++;}else if(d<=.88)pixels.push({d,v,x:(x-cx)/r,y:(y-cy)/r});
  }
  const background=bg/n;let dark=0,center=0,cn=0,inner=0,inCount=0,outer=0,outCount=0;
  for(const p of pixels){const ink=p.v<background-55;if(ink)dark++;if(p.d<=.35){cn++;if(ink)center++;}if(p.d<=.72){inCount++;if(ink)inner++;}else{outCount++;if(ink)outer++;}}
  const fill=inner/inCount,core=center/cn,edge=outer/outCount,coverage=dark/pixels.length;
  const kind=background<160?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":fill<=.035&&edge<=.10?"blank":"uncertain";
- const hint=kind!=="uncertain"?null:background<160?"Poor contrast":core<.15&&edge>.30?"Possible hollow or edge marking":"Possible incomplete or irregular marking";
- return {fill,core,edge,coverage,background,kind,hint};
+ const sectors=Array.from({length:4},()=>({ink:0,total:0}));
+ for(const p of pixels){const s=sectors[(p.x>=0?1:0)+(p.y>=0?2:0)];s.total++;if(p.v<background-55)s.ink++;}
+ const imbalance=Math.max(...sectors.map(s=>s.ink/Math.max(1,s.total)))-Math.min(...sectors.map(s=>s.ink/Math.max(1,s.total)));
+ const hint=kind!=="uncertain"?null:background<160?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
+ return {fill,core,edge,coverage,background,kind,hint,imbalance};
 }
 export function analyzeImage(image,template,count){
  validateTemplate(template,count);
