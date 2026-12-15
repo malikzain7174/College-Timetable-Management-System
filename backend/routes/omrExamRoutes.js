@@ -49,4 +49,34 @@ router.post('/:id/key/lock',async(req,res)=>{
  if(!data)throw new HttpError(409,'Key missing, changed or already locked. Reload and review.');
  res.json({data});
 });
+const {parseSheet}=require('../omr/sheetValidation');
+const {grade}=require('../omr/grading');
+async function sheetExam(c,req,id,lock=false){
+ const {rows:[exam]}=await c.query('SELECT e.*, k."Answers", k."Revision", k."LockedAt" FROM "OmrExams" e JOIN "SectionSubjects" a USING ("SectionSubjectId") JOIN "OmrAnswerKeys" k USING ("ExamId") WHERE e."ExamId"=$1 AND ($2::int IS NULL OR a."TeacherId"=$2 AND a."IsActive"=1)'+(lock?' FOR SHARE OF e,a,k':''),[id,teacher(req)]);
+ if(!exam)throw new HttpError(404,'Exam or answer key not found.');
+ if(!exam.LockedAt)throw new HttpError(409,'Lock the answer key before processing sheets.');
+ return exam;
+}
+router.post('/:id/sheets',async(req,res)=>{
+ const id=positiveId(req.params.id,'exam');
+ const data=await withPgTransaction(async c=>{
+  const exam=await sheetExam(c,req,id,true);
+  const x=parseSheet(req.body,exam.QuestionCount);
+  const {rows:[row]}=await c.query('INSERT INTO "OmrSheets" ("ExamId","RollNumber","FileHash","FileName","BatchId","Observations","KeyRevision","CreatedBy") VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,$8) ON CONFLICT DO NOTHING RETURNING "SheetId","RollNumber","BatchId"',[id,x.rollNumber,x.fileHash,x.fileName,x.batchId,JSON.stringify(x.observations),exam.Revision,req.user.userId]);
+  if(!row)throw new HttpError(409,'Duplicate roll number or identical file in this examination.');
+  return {...row,result:grade(exam.Answers.split(''),x.observations,{marksPerCorrect:Number(exam.MarksPerCorrect)})};
+ });
+ res.status(201).json({data});
+});
+router.get('/:id/sheets',async(req,res)=>{
+ const id=positiveId(req.params.id,'exam');
+ const data=await withPgTransaction(async c=>{
+  const exam=await sheetExam(c,req,id,true);
+  const after=Number(req.query.after||0);
+  if(!Number.isInteger(after)||after<0||after>2147483647)throw new HttpError(400,'Invalid page cursor.');
+  const {rows}=await c.query('SELECT * FROM "OmrSheets" WHERE "ExamId"=$1 AND "SheetId">$2 ORDER BY "SheetId" LIMIT 100',[id,after]);
+  return rows.map(({Observations,...row})=>{const result=grade(exam.Answers.split(''),Observations,{marksPerCorrect:Number(exam.MarksPerCorrect)});return {...row,counts:result.counts,finalMarks:result.finalMarks,requiresReview:result.requiresReview};});
+ });
+ res.json({data,next:data.length===100?data.at(-1).SheetId:null});
+});
 module.exports=router;
