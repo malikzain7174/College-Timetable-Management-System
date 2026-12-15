@@ -4,6 +4,9 @@ const {randomUUID,createHash}=require('node:crypto');
 test('OMR HTTP lifecycle with real PostgreSQL', {skip:process.env.OMR_HTTP_ACCEPTANCE!=='YES'},async()=>{
  const express=require('express');
  const {getPgPool,closePgPool}=require('../postgres/client');
+ const urlConfig=new URL(process.env.DATABASE_URL);
+ assert.equal(urlConfig.hostname,'localhost','Disposable local database required');
+ assert.equal(urlConfig.pathname,'/timetable_test','Disposable test database required');
  const pool=getPgPool();
  let server,examId;
  try{
@@ -46,7 +49,14 @@ test('OMR HTTP lifecycle with real PostgreSQL', {skip:process.env.OMR_HTTP_ACCEP
   const published=await call('GET',url+'/results');assert.equal(published.status,'published');assert.equal(published.snapshot.rows[0].marks,1);
  }finally{
   if(server)await new Promise(resolve=>server.close(resolve));
-  if(examId){await pool.query('DELETE FROM "OmrPublications" WHERE "ExamId"=$1',[examId]);await pool.query('DELETE FROM "OmrExams" WHERE "ExamId"=$1',[examId]);}
+  if(examId){
+   await pool.query('DELETE FROM "OmrPublications" WHERE "ExamId"=$1',[examId]);
+   await pool.query('DELETE FROM "OmrReviewAudit" WHERE "SheetId" IN (SELECT "SheetId" FROM "OmrSheets" WHERE "ExamId"=$1)',[examId]);
+   await pool.query('DELETE FROM "OmrScanEvidence" WHERE "SheetId" IN (SELECT "SheetId" FROM "OmrSheets" WHERE "ExamId"=$1)',[examId]);
+   await pool.query('DELETE FROM "OmrSheets" WHERE "ExamId"=$1',[examId]);
+   await pool.query('DELETE FROM "OmrAnswerKeys" WHERE "ExamId"=$1',[examId]);
+   await pool.query('DELETE FROM "OmrExams" WHERE "ExamId"=$1',[examId]);
+  }
   await closePgPool();
  }
 });
