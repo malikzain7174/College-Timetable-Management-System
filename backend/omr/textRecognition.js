@@ -17,8 +17,14 @@ function parseDigits(text,digits){
  const matches=tokens.filter(t=>t.length===digits);
  return {candidate:matches.length===1?matches[0]:'',complete:matches.length===1,requiresConfirmation:true};
 }
-async function recognizeCrop(bytes,digits){
+function agreeCandidates(results,digits){
+ const candidates=results.map(text=>parseDigits(text,digits));
+ const first=candidates[0];
+ return first?.complete&&candidates.length>=2&&candidates.every(r=>r.complete&&r.candidate===first.candidate)?first:{candidate:'',complete:false,requiresConfirmation:true};
+}
+async function recognizeCrop(bytes,digits,mode='printed'){
  if(process.env.OMR_ENABLE_TESSERACT!=='YES')throw new HttpError(503,'Server OCR is not configured.');
+ if(!['printed','handwritten'].includes(mode))throw new HttpError(400,'Invalid recognition mode.');
  validateCrop(bytes);
  parseDigits('',digits);
  if(active)throw new HttpError(429,'OCR is busy. Retry shortly.');
@@ -26,9 +32,10 @@ async function recognizeCrop(bytes,digits){
  try{
   dir=await mkdtemp(join(tmpdir(),'omr-ocr-'));
   const file=join(dir,'crop.png');await writeFile(file,bytes,{mode:0o600});
-  const {stdout}=await run('tesseract',[file,'stdout','-l','eng','--psm','7','-c','tessedit_char_whitelist=0123456789'],{timeout:8000,maxBuffer:16384,windowsHide:true,env:{...process.env,OMP_THREAD_LIMIT:'1'}});
-  return parseDigits(stdout,digits);
+  const read=async psm=>(await run('tesseract',[file,'stdout','-l','eng','--psm',psm,'-c','tessedit_char_whitelist=0123456789'],{timeout:8000,maxBuffer:16384,windowsHide:true,env:{...process.env,OMP_THREAD_LIMIT:'1'}})).stdout;
+  if(mode==='handwritten')return agreeCandidates([await read('7'),await read('8'),await read('13')],digits);
+  return parseDigits(await read('7'),digits);
  }catch(e){if(e.code==='ENOENT')throw new HttpError(503,'Tesseract is not installed.');throw new HttpError(422,'OCR could not read this crop. Enter the number manually.');}
  finally{try{if(dir)await rm(dir,{recursive:true,force:true});}finally{active=false;}}
 }
-module.exports={validateCrop,parseDigits,recognizeCrop};
+module.exports={validateCrop,parseDigits,agreeCandidates,recognizeCrop};
