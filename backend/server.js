@@ -81,6 +81,7 @@ app.use("/api/timetable-generator", require("./routes/timetableGeneratorRoutes")
 app.use("/api/timetable-audit", require("./routes/timetableAuditRoutes"));
 app.use("/api/timetable-versions", require("./routes/timetableVersionRoutes"));
 app.use("/api/timetable-rules", require("./routes/timetableRuleRoutes"));
+app.use("/api/omr/exams", require("./routes/omrExamRoutes"));
 app.use("/api", (req, res) => res.status(404).json({ message: "Route not found." }));
 
 const frontend = path.join(__dirname, "frontend", "dist");
