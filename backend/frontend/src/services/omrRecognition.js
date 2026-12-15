@@ -15,26 +15,30 @@ export function validateTemplate(t,count){
 export function inspectBubble(image,b){
  const {width:w,height:h,data}=image, cx=b.x*w,cy=b.y*h,r=b.r*Math.min(w,h);
  if(r<8||cx-r*1.4<0||cy-r*1.4<0||cx+r*1.4>=w||cy+r*1.4>=h)throw Error("Scan resolution or bubble margins insufficient.");
- let bg=0,n=0;
+ const ring=[];
  const pixels=[];
  for(let y=Math.floor(cy-r*1.4);y<=Math.ceil(cy+r*1.4);y++)for(let x=Math.floor(cx-r*1.4);x<=Math.ceil(cx+r*1.4);x++){
   const d=Math.hypot(x-cx,y-cy)/r;if(d>1.4)continue;
   const i=(y*w+x)*4,v=.299*data[i]+.587*data[i+1]+.114*data[i+2];
-  if(d>=1.15){bg+=v;n++;}else if(d<=.88)pixels.push({d,v,x:(x-cx)/r,y:(y-cy)/r});
+  const blue=Math.min(data[i+2]-data[i],data[i+2]-data[i+1]);
+  if(d>=1.15){ring.push(v);}else if(d<=.88)pixels.push({d,v,blue,x:(x-cx)/r,y:(y-cy)/r});
  }
- const background=bg/n;let dark=0,center=0,cn=0,inner=0,inCount=0,outer=0,outCount=0;
- for(const p of pixels){const ink=p.v<background-55;if(ink)dark++;if(p.d<=.35){cn++;if(ink)center++;}if(p.d<=.72){inCount++;if(ink)inner++;}else{outCount++;if(ink)outer++;}}
+ ring.sort((a,b)=>a-b);
+ const background=ring[Math.floor(ring.length*.65)];
+ const threshold=Math.max(28,Math.min(55,background*.27));
+ const isInk=p=>p.v<background-threshold||(p.blue>=25&&p.v<background-12);let dark=0,center=0,cn=0,inner=0,inCount=0,outer=0,outCount=0;
+ for(const p of pixels){const ink=isInk(p);if(ink)dark++;if(p.d<=.35){cn++;if(ink)center++;}if(p.d<=.72){inCount++;if(ink)inner++;}else{outCount++;if(ink)outer++;}}
  const fill=inner/inCount,core=center/cn,edge=outer/outCount,coverage=dark/pixels.length;
- const faint=pixels.filter(p=>p.d<=.72&&p.v>=background-55&&p.v<background-18).length/inCount;
- const inkPixels=pixels.filter(p=>p.v<background-55&&p.d<=.72);
+ const faint=pixels.filter(p=>p.d<=.72&&!isInk(p)&&p.v<background-18).length/inCount;
+ const inkPixels=pixels.filter(p=>isInk(p)&&p.d<=.72);
  const diagonal=(sign)=>inkPixels.filter(p=>Math.abs(p.y-sign*p.x)<.15).length/Math.max(1,inkPixels.length);
  const pos=diagonal(1),neg=diagonal(-1);
  const cross=coverage<.55&&pos>.32&&neg>.32&&inkPixels.filter(p=>Math.abs(p.x)>.25&&Math.abs(p.y)>.25).length>=8;
- const kind=background<160?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":fill<=.035&&edge<=.10&&faint<.12?"blank":"uncertain";
+ const kind=background<100?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":fill<=.035&&edge<=.10&&faint<.12?"blank":"uncertain";
  const sectors=Array.from({length:4},()=>({ink:0,total:0}));
- for(const p of pixels){const s=sectors[(p.x>=0?1:0)+(p.y>=0?2:0)];s.total++;if(p.v<background-55)s.ink++;}
+ for(const p of pixels){const s=sectors[(p.x>=0?1:0)+(p.y>=0?2:0)];s.total++;if(isInk(p))s.ink++;}
  const imbalance=Math.max(...sectors.map(s=>s.ink/Math.max(1,s.total)))-Math.min(...sectors.map(s=>s.ink/Math.max(1,s.total)));
- const hint=kind!=="uncertain"?null:background<160?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":cross?"possible_cross":faint>=.12&&fill<.65?"faint_or_erased":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
+ const hint=kind!=="uncertain"?null:background<100?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":cross?"possible_cross":faint>=.12&&fill<.65?"faint_or_erased":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
  return {fill,core,edge,coverage,background,kind,hint,imbalance};
 }
 export function analyzeImage(image,template,count){
