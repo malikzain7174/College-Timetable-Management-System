@@ -34,7 +34,10 @@ export function inspectBubble(image,b){
  const diagonal=(sign)=>inkPixels.filter(p=>Math.abs(p.y-sign*p.x)<.15).length/Math.max(1,inkPixels.length);
  const pos=diagonal(1),neg=diagonal(-1);
  const cross=coverage<.55&&pos>.32&&neg>.32&&inkPixels.filter(p=>Math.abs(p.x)>.25&&Math.abs(p.y)>.25).length>=8;
- const kind=background<100?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":fill<=.035&&edge<=.10&&faint<.12?"blank":"uncertain";
+ // A thin printed rim can intrude into the sampling edge after subpixel registration.
+ // Ignore rim-only ink for blank classification, but never ignore interior ink.
+ const rimOnly=fill<=.035&&core===0&&edge<=.22&&faint<.12;
+ const kind=background<100?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":rimOnly?"blank":"uncertain";
  const sectors=Array.from({length:4},()=>({ink:0,total:0}));
  for(const p of pixels){const s=sectors[(p.x>=0?1:0)+(p.y>=0?2:0)];s.total++;if(isInk(p))s.ink++;}
  const imbalance=Math.max(...sectors.map(s=>s.ink/Math.max(1,s.total)))-Math.min(...sectors.map(s=>s.ink/Math.max(1,s.total)));
