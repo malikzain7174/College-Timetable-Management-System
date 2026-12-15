@@ -15,8 +15,9 @@ export default function OmrBatch({exam,disabled}){
  const [template,setTemplate]=useState(null),[rows,setRows]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState([]),[next,setNext]=useState(null);
  const [rollGrid,setRollGrid]=useState(null);
  const [textRegion,setTextRegion]=useState(null);
- const [serverOcr,setServerOcr]=useState(false);
- useEffect(()=>{let live=true;setServerOcr(false);api.get(apiUrl("/api/omr/exams/"+exam.ExamId+"/ocr-capability")).then(r=>{if(live)setServerOcr(r.data.data.enabled===true);}).catch(()=>{});return()=>{live=false;};},[exam.ExamId]);
+ const [ocrCapability,setOcrCapability]=useState(null);
+ const serverOcr=ocrCapability?.examId===exam.ExamId&&ocrCapability.enabled;
+ useEffect(()=>{let live=true;api.get(apiUrl("/api/omr/exams/"+exam.ExamId+"/ocr-capability")).then(r=>{if(live)setOcrCapability({examId:exam.ExamId,enabled:r.data.data.enabled===true});}).catch(()=>{if(live)setOcrCapability({examId:exam.ExamId,enabled:false});});return()=>{live=false;};},[exam.ExamId]);
  const serverRecognize=serverOcr?async(blob,digits,mode)=>{const r=await api.post(apiUrl("/api/omr/exams/"+exam.ExamId+"/ocr-roll"),blob,{headers:{"Content-Type":"image/png"},params:{digits,mode}});return r.data.data;}:undefined;
  const ocrAvailable=supportsPrintedRoll()||serverOcr;
  const [rollMode,setRollMode]=useState("bubble");
