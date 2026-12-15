@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {analyzeImage,validateTemplate} from "../src/services/omrRecognition.js";
+import {analyzeImage,validateTemplate,attachBlankProfiles} from "../src/services/omrRecognition.js";
 const template={questions:[[{x:.2,y:.5,r:.035},{x:.4,y:.5,r:.035},{x:.6,y:.5,r:.035},{x:.8,y:.5,r:.035}]]};
 function image(marks=[]){
  const width=400,height=400,data=new Uint8ClampedArray(width*height*4).fill(255);
@@ -41,4 +41,27 @@ test("visible correction-like gaps and overwritten marks require review",()=>{
 test("a filled option with visible residual ink in another option is not accepted",()=>{
  const result=analyzeImage(image(["solid","faint"]),template,1)[0];
  assert.equal(result.kind,"uncertain");assert.equal(result.verified,false);
+});
+
+test("blank reference distinguishes a printed glyph from added ink",()=>{
+ const blank=image();
+ const b=template.questions[0][0],cx=b.x*blank.width,cy=b.y*blank.height;
+ function glyph(scan){
+  for(let y=cy-4;y<=cy+4;y++)for(let x=cx-1;x<=cx+1;x++){
+   const i=(y*scan.width+x)*4;scan.data[i]=scan.data[i+1]=scan.data[i+2]=0;
+  }
+  return scan;
+ }
+ glyph(blank);
+ const calibrated=attachBlankProfiles(blank,template,1);
+ assert.equal(analyzeImage(blank,calibrated,1)[0].kind,"blank");
+ const marked=glyph(image(["","solid"]));
+ assert.equal(analyzeImage(marked,calibrated,1)[0].option,"B");
+ assert.equal(analyzeImage(marked,calibrated,1)[0].kind,"solid");
+ const changed=glyph(image(["","solid"]));
+ for(let y=cy-4;y<=cy+4;y++)for(let x=cx+2;x<=cx+5;x++){
+  const i=(y*changed.width+x)*4;changed.data[i]=20;changed.data[i+1]=20;changed.data[i+2]=100;
+ }
+ assert.equal(analyzeImage(changed,calibrated,1)[0].kind,"uncertain");
+ assert.throws(()=>attachBlankProfiles(image(["solid"]),template,1));
 });
