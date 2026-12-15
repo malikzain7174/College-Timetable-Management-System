@@ -1,5 +1,7 @@
 import {useState} from "react";
 import OmrCalibration from "./OmrCalibration";
+import OmrRollCalibration from "./OmrRollCalibration";
+import {recognizeRollNumber} from "../services/omrRollNumber";
 import OmrReview from "./OmrReview";
 import {api,apiUrl} from "../config/api";
 import {analyzeImage,decodeImage,validateTemplate} from "../services/omrRecognition";
@@ -7,17 +9,29 @@ const err=e=>e.response?.data?.message||e.message||"Processing failed.";
 export default function OmrBatch({exam,disabled}){
  const base="/api/omr/exams/"+exam.ExamId+"/sheets";
  const [template,setTemplate]=useState(null),[rows,setRows]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState([]),[next,setNext]=useState(null);
+ const [rollGrid,setRollGrid]=useState(null);
  const [review,setReview]=useState(null);
  async function openReview(id){setBusy(true);setError("");try{const {data}=await api.get(apiUrl(base+"/"+id));setReview(data.data);}catch(e){setError(err(e));}finally{setBusy(false);}}
  const [batch,setBatch]=useState(()=>crypto.randomUUID());
  async function load(after=0){try{const {data}=await api.get(apiUrl(base),{params:{after}});setSaved(old=>after?[...old,...data.data]:data.data);setNext(data.next);}catch(e){setError(err(e));}}
  async function chooseTemplate(e){const f=e.target.files?.[0];e.target.value="";if(!f)return;setTemplate(null);setError("");try{if(f.size>200000)throw Error("Template too large.");setTemplate(validateTemplate(JSON.parse(await f.text()),exam.QuestionCount));}catch(e){setError(err(e));}}
- function choose(e){const files=Array.from(e.target.files||[]);e.target.value="";setError("");if(files.length>250){setError("Select up to 250 images per batch.");return;}setBatch(crypto.randomUUID());setRows(files.map((file,i)=>({id:i,file,rollNumber:"",status:"ready"})));}
+ function choose(e){const files=Array.from(e.target.files||[]);e.target.value="";setError("");if(files.length>250){setError("Select up to 250 images per batch.");return;}setBatch(crypto.randomUUID());setRows(files.map((file,i)=>({id:i,file,rollNumber:"",confirmed:false,status:"ready"})));}
  function patch(id,changes){setRows(old=>old.map(r=>r.id===id?{...r,...changes}:r));}
+ async function detectRolls(){
+  if(!rollGrid||busy||disabled)return;
+  setBusy(true);setError("");
+  try{for(const r of rows.filter(r=>r.status!=="saved"&&!r.confirmed)){
+   try{const image=await decodeImage(r.file);
+    if(Math.abs((image.width/image.height)/rollGrid.aspectRatio-1)>.025)throw Error("Scan dimensions do not match digit grid.");
+    const result=recognizeRollNumber(image,rollGrid.grid);
+    patch(r.id,{candidate:result.candidate,rollNumber:result.complete?result.candidate:"",confirmed:false,rollError:result.complete?"":"Unclear digit: verify manually."});
+   }catch(e){patch(r.id,{candidate:"",rollError:err(e),confirmed:false});}
+  }}finally{setBusy(false);}
+ }
  async function process(){
   if(busy||disabled||!template)return;
   const pending=rows.filter(r=>r.status!=="saved");
-  if(pending.some(r=>!/^[A-Za-z0-9_-]{1,40}$/.test(r.rollNumber))||new Set(rows.map(r=>r.rollNumber)).size!==rows.length){setError("Enter a unique roll number for each sheet.");return;}
+  if(pending.some(r=>!r.confirmed||!/^[A-Za-z0-9_-]{1,40}$/.test(r.rollNumber))||new Set(rows.map(r=>r.rollNumber)).size!==rows.length){setError("Enter and confirm a unique roll number for each sheet.");return;}
   setBusy(true);setError("");
   try{for(const r of pending){
    patch(r.id,{status:"processing",error:""});
@@ -38,8 +52,9 @@ export default function OmrBatch({exam,disabled}){
  <OmrCalibration count={exam.QuestionCount} disabled={busy||disabled||rows.some(r=>r.status==="saved")} onApply={setTemplate}/>
  <p role="status">{template?"Template ready":"No template selected"}</p>
  <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled||rows.some(r=>r.status==="saved")} onChange={chooseTemplate}/></label>
+ <OmrRollCalibration disabled={busy||disabled} onApply={setRollGrid}/>
  <label>Student images (up to 250)<input type="file" multiple accept="image/png,image/jpeg,image/webp" disabled={busy||disabled} onChange={choose}/></label>
- {rows.length>0&&<><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"} onChange={e=>patch(r.id,{rollNumber:e.target.value})}/></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
+ {rows.length>0&&<><button type="button" disabled={busy||disabled||!rollGrid} onClick={detectRolls}>Detect roll numbers</button><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"} onChange={e=>patch(r.id,{rollNumber:e.target.value,confirmed:false})}/>{r.candidate&&<small>Detected: {r.candidate}</small>}{r.rollError&&<p>{r.rollError}</p>}<label><input type="checkbox" checked={r.confirmed} disabled={busy||r.status==="saved"||!r.rollNumber} onChange={e=>patch(r.id,{confirmed:e.target.checked})}/> Confirm roll number</label></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
  <h3>Saved student records</h3><button type="button" disabled={busy||disabled} onClick={()=>load()}>Refresh records</button>
  <div style={{overflowX:"auto"}}><table><thead><tr><th>Roll number</th><th>Review required</th><th>Correct</th><th>Wrong</th><th>Invalid</th><th>Blank</th><th>Final marks</th><th>Action</th></tr></thead><tbody>{saved.map(s=><tr key={s.SheetId}><td>{s.RollNumber}</td><td>{s.counts.review}</td><td>{s.counts.correct}</td><td>{s.counts.wrong}</td><td>{s.counts.invalid}</td><td>{s.counts.blank}</td><td>{s.finalMarks??"Pending"}</td><td><button type="button" disabled={busy||!!review} onClick={()=>openReview(s.SheetId)}>Review</button></td></tr>)}</tbody></table></div>
  {next&&<button type="button" disabled={busy||disabled} onClick={()=>load(next)}>Load more</button>}
