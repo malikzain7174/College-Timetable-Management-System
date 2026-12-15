@@ -7,7 +7,7 @@ import {recognizePrintedRoll,supportsPrintedRoll} from "../services/omrTextRoll"
 import {recognizeRollNumber} from "../services/omrRollNumber";
 import OmrReview from "./OmrReview";
 import {api,apiUrl} from "../config/api";
-import {analyzeImage,decodeImage,validateTemplate,registerTemplate} from "../services/omrRecognition";
+import {analyzeImage,decodeImage,validateTemplate,refineTemplateAlignment} from "../services/omrRecognition";
 const readBase64=file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=()=>reject(Error("Unable to read original scan."));reader.readAsDataURL(file);});
 const err=e=>e.response?.data?.message||e.message||"Processing failed.";
 export default function OmrBatch({exam,disabled}){
@@ -63,7 +63,7 @@ export default function OmrBatch({exam,disabled}){
    patch(r.id,{status:"processing",error:""});
    try{
     const image=await decodeImage(r.file);
-    const registration=r.registration??registerTemplate(image,template);
+    const registration=r.registration??refineTemplateAlignment(image,template);
     const aligned=registration.template;
     const reliable=registration.confident||exam.QuestionCount<2;
     const observations=analyzeImage(image,aligned,exam.QuestionCount).map(o=>({kind:reliable?o.kind:"uncertain",option:reliable&&o.kind==="solid"?o.option:null,diagnostics:o.bubbles.map(b=>({...b,fill:Number(b.fill.toFixed(4)),core:Number(b.core.toFixed(4)),edge:Number(b.edge.toFixed(4)),coverage:Number(b.coverage.toFixed(4)),imbalance:Number(b.imbalance.toFixed(4)),background:Number(b.background.toFixed(2))}))}));
