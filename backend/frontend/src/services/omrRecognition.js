@@ -47,13 +47,13 @@ export function inspectBubble(image,b){
 
  // Estimate one shared translation from printed bubble outlines, never from selected ink.
  // Bounded search avoids snapping each individual answer to a neighboring mark.
-export function registerTemplate(image,template){
+export function registerTemplate(image,template,{maxShift=16,minSamples=8}={}){
  const {width:w,height:h,data}=image;
  const points=template.questions.flat();
  const sample=points.filter((_,i)=>i%Math.max(1,Math.floor(points.length/64))===0).slice(0,80);
  const radius=Math.min(...sample.map(b=>b.r*Math.min(w,h)));
- const limit=Math.min(16,Math.floor(radius*.65));
- if(limit<2||sample.length<8)return {template,dx:0,dy:0,confident:false};
+ const limit=Math.min(maxShift,Math.floor(radius*.65));
+ if(limit<2||sample.length<minSamples)return {template,dx:0,dy:0,confident:false};
  const luminance=(x,y)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=w||y>=h)return null;const i=(y*w+x)*4;return .299*data[i]+.587*data[i+1]+.114*data[i+2];};
  function score(dx,dy){
   let sum=0,n=0;
@@ -118,7 +118,14 @@ export function refineTemplateAlignment(image,template){
  if(points.some(b=>Math.hypot(shift(b,fx),shift(b,fy))>Math.min(16,b.r*Math.min(w,h)*.8)))return global;
  const adjusted={...template,questions:template.questions.map(q=>q.map(b=>({...b,x:b.x+shift(b,fx)/w,y:b.y+shift(b,fy)/h})))};
  try{validateTemplate(adjusted,template.questions.length);}catch{return global;}
- return {template:adjusted,dx:fx[0],dy:fy[0],confident:true,mode:"affine"};
+ // Refine residual translation jointly across all four options of each row.
+ // A common offset preserves option identity; a single dark mark cannot move one bubble.
+ const refined={...adjusted,questions:adjusted.questions.map(q=>{
+  const local=registerTemplate(image,{questions:[q]},{maxShift:3,minSamples:4});
+  return local.confident?local.template.questions[0]:q;
+ })};
+ try{validateTemplate(refined,template.questions.length);}catch{return {template:adjusted,dx:fx[0],dy:fy[0],confident:true,mode:"affine"};}
+ return {template:refined,dx:fx[0],dy:fy[0],confident:true,mode:"affine"};
 }
 
 export function analyzeImage(image,template,count){
