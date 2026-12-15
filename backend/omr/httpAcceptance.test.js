@@ -29,8 +29,9 @@ test('OMR HTTP lifecycle with real PostgreSQL', {skip:process.env.OMR_HTTP_ACCEP
   const assignment=other?.SectionSubjectId??fixture.SectionSubjectId;
   const teacherAssignments=await call('GET','/assignments',undefined,200,teacherHeaders);
   assert.ok(teacherAssignments.some(a=>a.SectionSubjectId===assignment));
-  const teacherExam=await call('POST','/',{sectionSubjectId:assignment,title:'Independent teacher assessment '+randomUUID(),examDate:'2026-01-01',questionCount:4,marksPerCorrect:1},201,teacherHeaders);
+  const teacherExam=await call('POST','/',{sectionSubjectId:null,title:'Independent teacher assessment '+randomUUID(),examDate:'2026-01-01',questionCount:4,marksPerCorrect:1},201,teacherHeaders);
   teacherExamId=teacherExam.ExamId;
+  assert.equal(teacherExam.SectionSubjectId,null);
   const teacherUrl='/'+teacherExamId;
   const tk=await call('PUT',teacherUrl+'/key',{answers:'ABCD'},200,teacherHeaders);
   await call('POST',teacherUrl+'/key/lock',{revision:tk.Revision},200,teacherHeaders);
