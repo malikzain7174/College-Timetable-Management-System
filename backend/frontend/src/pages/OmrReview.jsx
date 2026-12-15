@@ -1,4 +1,5 @@
 import {useState} from "react";
+import OmrEvidence from "./OmrEvidence";
 import {api,apiUrl} from "../config/api";
 const labels={uncertain:"Pending / unclear",blank:"Unattempted",partial:"Partial fill",tick:"Tick mark",cross:"Cross mark",hollow:"Hollow bubble",multiple:"Multiple answers",correction:"Whitener / overwrite",erasure:"Erasure"};
 const encode=o=>o.kind==="solid"?o.option:o.kind;
@@ -6,6 +7,7 @@ const decode=v=>["A","B","C","D"].includes(v)?{kind:"solid",option:v}:{kind:v,op
 export default function OmrReview({base,sheet,onSaved,onClose}){
  const [decisions,setDecisions]=useState(()=> (sheet.ReviewedObservations||sheet.Observations).map(o=>o.verified?encode(o):"uncertain"));
  const [revision,setRevision]=useState(sheet.ReviewRevision),[result,setResult]=useState(sheet.result),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [question,setQuestion]=useState(1);
  const [filter,setFilter]=useState("all");
  const pending=decisions.filter(x=>x==="uncertain").length;
  async function save(){
@@ -14,12 +16,14 @@ export default function OmrReview({base,sheet,onSaved,onClose}){
  }
  return <section className="panel" style={{marginTop:16}}>
  <h3>Review roll number {sheet.RollNumber}</h3>
- <p>Source: {sheet.FileName}. Compare each candidate against the original paper or scan before confirming. Original images are not stored in this version.</p>
+ <p>Source: {sheet.FileName}. Compare each candidate against the original paper or scan before confirming. Use the saved scan evidence when available.</p>
+ <label>Inspect question <select value={question} onChange={e=>setQuestion(Number(e.target.value))}>{decisions.map((_,i)=><option key={i} value={i+1}>Question {i+1}</option>)}</select></label>
+ <OmrEvidence base={base} sheetId={sheet.SheetId} question={question}/>
  <p>Pending decisions: {pending} / {decisions.length}</p>
  <label>Show <select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">All questions</option><option value="pending">Pending only</option></select></label>
  {error&&<p role="alert" className="app-error">{error}</p>}{notice&&<p role="status">{notice}</p>}
  <div style={{overflowX:"auto"}}><table><thead><tr><th>Question</th><th>Detected candidate</th><th>Verified marking</th><th>Last saved result</th></tr></thead><tbody>
- {sheet.Observations.map((o,i)=>(filter==="all"||decisions[i]==="uncertain")&&<tr key={i}><td>{i+1}</td><td>{o.kind==="solid"?o.option:o.kind}</td><td><select aria-label={"Question "+(i+1)+" verified marking"} disabled={busy} value={decisions[i]} onChange={e=>setDecisions(old=>old.map((v,j)=>i===j?e.target.value:v))}>{["A","B","C","D"].map(v=><option key={v} value={v}>Solid {v}</option>)}{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td><td>{result.questions[i].status}</td></tr>)}
+ {sheet.Observations.map((o,i)=>(filter==="all"||decisions[i]==="uncertain")&&<tr key={i}><td><button type="button" onClick={()=>setQuestion(i+1)}>Q{i+1}</button></td><td>{o.kind==="solid"?o.option:o.kind}</td><td><select aria-label={"Question "+(i+1)+" verified marking"} disabled={busy} value={decisions[i]} onChange={e=>setDecisions(old=>old.map((v,j)=>i===j?e.target.value:v))}>{["A","B","C","D"].map(v=><option key={v} value={v}>Solid {v}</option>)}{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></td><td>{result.questions[i].status}</td></tr>)}
  </tbody></table></div>
  <p>Last saved: Correct {result.counts.correct} · Wrong {result.counts.wrong} · Invalid {result.counts.invalid} · Blank {result.counts.blank} · Pending {result.counts.review}</p>
  <p>Marks: {result.finalMarks===null?"Pending verification":result.finalMarks+" / "+result.totalMarks}</p>
