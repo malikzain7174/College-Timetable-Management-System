@@ -1,6 +1,7 @@
 import {useState,useEffect} from "react";
 import {expandSheetFiles} from "../services/omrArchive";
 import OmrCalibration from "./OmrCalibration";
+import OmrPerspective from "./OmrPerspective";
 import OmrRollCalibration from "./OmrRollCalibration";
 import OmrTextCalibration from "./OmrTextCalibration";
 import {recognizePrintedRoll,supportsPrintedRoll} from "../services/omrTextRoll";
@@ -79,6 +80,7 @@ export default function OmrBatch({exam,disabled}){
  {error&&<p role="alert" className="app-error">{error}</p>}
  <OmrCalibration count={exam.QuestionCount} disabled={busy||disabled||rows.some(r=>r.status==="saved"||!!r.sheetId)} onApply={setTemplate}/>
  <p role="status">{template?"Template ready":"No template selected"}</p>
+ <OmrPerspective template={template} disabled={busy||disabled}/>
  <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled||rows.some(r=>r.status==="saved"||!!r.sheetId)} onChange={chooseTemplate}/></label>
  <label>Roll number recognition method <select value={rollMode} disabled={busy||disabled} onChange={e=>{setRollMode(e.target.value);setTextRegion(null);}}><option value="bubble">Digit bubbles</option><option value="text" disabled={!ocrAvailable}>Printed number (experimental OCR)</option><option value="handwritten" disabled={!ocrAvailable}>Handwritten number (experimental browser OCR)</option></select></label>
  {rollMode==="bubble"?<OmrRollCalibration disabled={busy||disabled} onApply={setRollGrid}/>:<OmrTextCalibration key={rollMode} mode={rollMode==="handwritten"?"handwritten":"printed"} disabled={busy||disabled} onApply={setTextRegion} serverRecognize={serverRecognize}/>}
