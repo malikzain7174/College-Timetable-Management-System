@@ -28,3 +28,17 @@ test("faint residual ink and crossing strokes remain unverified",()=>{
  const faint=analyzeImage(image(["faint"]),template,1)[0];assert.equal(faint.kind,"uncertain");assert.equal(faint.bubbles[0].hint,"faint_or_erased");assert.equal(faint.verified,false);
  const cross=analyzeImage(image(["cross"]),template,1)[0];assert.equal(cross.kind,"uncertain");assert.equal(cross.bubbles[0].hint,"possible_cross");assert.equal(cross.verified,false);
 });
+
+test("visible correction-like gaps and overwritten marks require review",()=>{
+ const scan=image(["solid"]);
+ const b=template.questions[0][0],cx=b.x*scan.width,cy=b.y*scan.height;
+ for(let y=cy-5;y<=cy+5;y++)for(let x=cx-5;x<=cx+5;x++){
+  if(Math.hypot(x-cx,y-cy)<=5){const i=(y*scan.width+x)*4;scan.data[i]=scan.data[i+1]=scan.data[i+2]=255;}
+ }
+ const result=analyzeImage(scan,template,1)[0];
+ assert.equal(result.kind,"uncertain");assert.equal(result.verified,false);
+});
+test("a filled option with visible residual ink in another option is not accepted",()=>{
+ const result=analyzeImage(image(["solid","faint"]),template,1)[0];
+ assert.equal(result.kind,"uncertain");assert.equal(result.verified,false);
+});
