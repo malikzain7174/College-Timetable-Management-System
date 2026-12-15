@@ -1,5 +1,6 @@
 const {createHash}=require('node:crypto');
 const {grade}=require('./grading');
+const {analyze}=require('./analytics');
 function compile(exam,sheets){
  const rows=sheets.map(s=>{
  const r=grade(exam.Answers.split(''),s.ReviewedObservations||s.Observations,{marksPerCorrect:Number(exam.MarksPerCorrect)});
@@ -9,7 +10,7 @@ function compile(exam,sheets){
  verified.forEach((r,i)=>{r.rank=i&&r.marks===verified[i-1].marks?verified[i-1].rank:i+1;});
  const pending=rows.length-verified.length;
  if(pending)verified.forEach(r=>{r.rank=null;});
- const snapshot={examId:exam.ExamId,title:exam.Title,keyRevision:exam.Revision,questionCount:exam.QuestionCount,studentCount:rows.length,pending,rows:[...verified,...rows.filter(r=>r.marks===null||!r.keyMatches)]};
+ const snapshot={examId:exam.ExamId,title:exam.Title,keyRevision:exam.Revision,questionCount:exam.QuestionCount,studentCount:rows.length,pending,analytics:analyze(exam,sheets),rows:[...verified,...rows.filter(r=>r.marks===null||!r.keyMatches)]};
  return {snapshot,digest:createHash('sha256').update(JSON.stringify(snapshot)).digest('hex')};
 }
 module.exports={compile};
