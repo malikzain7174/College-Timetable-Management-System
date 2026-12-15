@@ -79,6 +79,45 @@ export function registerTemplate(image,template){
  return {template:adjusted,dx:best.dx,dy:best.dy,confident:true};
 }
 
+// Fit a small affine displacement field from independent groups of printed outlines.
+// This is a bounded refinement, not unrestricted page detection.
+export function refineTemplateAlignment(image,template){
+ const global=registerTemplate(image,template);
+ if(template.questions.length<16)return global;
+ const w=image.width,h=image.height,points=template.questions.flat();
+ const xs=points.map(b=>b.x),ys=points.map(b=>b.y);
+ const mx=(Math.min(...xs)+Math.max(...xs))/2,my=(Math.min(...ys)+Math.max(...ys))/2;
+ const groups=[[],[],[],[]];
+ for(const b of points)groups[(b.x>=mx?1:0)+(b.y>=my?2:0)].push(b);
+ const samples=[];
+ for(const group of groups){
+  if(group.length<12)continue;
+  const n=group.length-group.length%4,subset=group.slice(0,n);
+  const local=registerTemplate(image,{questions:Array.from({length:n/4},(_,i)=>subset.slice(i*4,i*4+4))});
+  if(!local.confident)continue;
+  samples.push({x:subset.reduce((s,b)=>s+b.x,0)/n-mx,y:subset.reduce((s,b)=>s+b.y,0)/n-my,dx:local.dx,dy:local.dy});
+ }
+ if(samples.length!==4)return global;
+ function fit(key){
+  const a=Array.from({length:3},()=>Array(4).fill(0));
+  for(const p of samples){const v=[1,p.x,p.y];for(let i=0;i<3;i++){for(let j=0;j<3;j++)a[i][j]+=v[i]*v[j];a[i][3]+=v[i]*p[key];}}
+  for(let i=0;i<3;i++){
+   let pivot=i;for(let j=i+1;j<3;j++)if(Math.abs(a[j][i])>Math.abs(a[pivot][i]))pivot=j;
+   if(Math.abs(a[pivot][i])<1e-8)return null;
+   [a[i],a[pivot]]=[a[pivot],a[i]];const div=a[i][i];a[i]=a[i].map(v=>v/div);
+   for(let j=0;j<3;j++)if(j!==i){const f=a[j][i];a[j]=a[j].map((v,k)=>v-f*a[i][k]);}
+  }
+  return a.map(row=>row[3]);
+ }
+ const fx=fit("dx"),fy=fit("dy");if(!fx||!fy)return global;
+ const shift=(b,f)=>f[0]+f[1]*(b.x-mx)+f[2]*(b.y-my);
+ if(samples.some(p=>Math.hypot(fx[0]+fx[1]*p.x+fx[2]*p.y-p.dx,fy[0]+fy[1]*p.x+fy[2]*p.y-p.dy)>1.5))return global;
+ if(points.some(b=>Math.hypot(shift(b,fx),shift(b,fy))>Math.min(16,b.r*Math.min(w,h)*.8)))return global;
+ const adjusted={...template,questions:template.questions.map(q=>q.map(b=>({...b,x:b.x+shift(b,fx)/w,y:b.y+shift(b,fy)/h})))};
+ try{validateTemplate(adjusted,template.questions.length);}catch{return global;}
+ return {template:adjusted,dx:fx[0],dy:fy[0],confident:true,mode:"affine"};
+}
+
 export function analyzeImage(image,template,count){
  validateTemplate(template,count);
  if(!image||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.width<1||image.height<1||image.data?.length!==image.width*image.height*4)throw Error("Invalid image data.");
