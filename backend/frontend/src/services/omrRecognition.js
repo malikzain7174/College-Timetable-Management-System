@@ -7,12 +7,13 @@ export function validateTemplate(t,count){
   if(!Array.isArray(q)||q.length!==4)throw Error("Each question needs four bubbles in A–D order.");
   for(const b of q){
    if(!b||![b.x,b.y,b.r].every(Number.isFinite)||b.r<0.002||b.r>0.04||b.x-b.r<0||b.y-b.r<0||b.x+b.r>1||b.y+b.r>1)throw Error("Invalid bubble coordinates.");
+   if(b.reference!==undefined&&(!b.reference||!["fill","core","edge","coverage","faint","imbalance"].every(k=>Number.isFinite(b.reference[k])&&b.reference[k]>=0&&b.reference[k]<=1)||b.reference.fill>.38||b.reference.coverage>.38))throw Error("Invalid blank reference profile.");
    const id=b.x+":"+b.y;if(seen.has(id))throw Error("Duplicate bubble location.");seen.add(id);
   }
  }
  return t;
 }
-export function inspectBubble(image,b){
+export function inspectBubble(image,b,reference=null){
  const {width:w,height:h,data}=image, cx=b.x*w,cy=b.y*h,r=b.r*Math.min(w,h);
  if(r<8||cx-r*1.4<0||cy-r*1.4<0||cx+r*1.4>=w||cy+r*1.4>=h)throw Error("Scan resolution or bubble margins insufficient.");
  const ring=[];
@@ -36,13 +37,20 @@ export function inspectBubble(image,b){
  const cross=coverage<.55&&pos>.32&&neg>.32&&inkPixels.filter(p=>Math.abs(p.x)>.25&&Math.abs(p.y)>.25).length>=8;
  // A thin printed rim can intrude into the sampling edge after subpixel registration.
  // Ignore rim-only ink for blank classification, but never ignore interior ink.
+ // Compare printed glyph darkness only against an explicitly calibrated blank.
+ // Never suppress blue ink or a substantial change in the printed pattern.
  const rimOnly=fill<=.035&&core===0&&edge<=.22&&faint<.12;
- const kind=background<100?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":rimOnly?"blank":"uncertain";
+
  const sectors=Array.from({length:4},()=>({ink:0,total:0}));
  for(const p of pixels){const s=sectors[(p.x>=0?1:0)+(p.y>=0?2:0)];s.total++;if(isInk(p))s.ink++;}
  const imbalance=Math.max(...sectors.map(s=>s.ink/Math.max(1,s.total)))-Math.min(...sectors.map(s=>s.ink/Math.max(1,s.total)));
+ const printedMatch=reference&&pixels.every(p=>p.blue<25)&&fill<=.38&&coverage<=.38&&
+ Math.abs(fill-reference.fill)<=.035&&Math.abs(core-reference.core)<=.08&&
+ Math.abs(edge-reference.edge)<=.06&&Math.abs(coverage-reference.coverage)<=.035&&
+ Math.abs(faint-reference.faint)<=.04&&Math.abs(imbalance-reference.imbalance)<=.12;
+ const kind=background<100?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":rimOnly||printedMatch?"blank":"uncertain";
  const hint=kind!=="uncertain"?null:background<100?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":cross?"possible_cross":faint>=.12&&fill<.65?"faint_or_erased":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
- return {fill,core,edge,coverage,background,kind,hint,imbalance};
+ return {fill,core,edge,coverage,background,kind,hint,imbalance,faint};
 }
 
  // Estimate one shared translation from printed bubble outlines, never from selected ink.
@@ -134,7 +142,7 @@ export function analyzeImage(image,template,count){
  if(!image||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.width<1||image.height<1||image.data?.length!==image.width*image.height*4)throw Error("Invalid image data.");
  if(template.aspectRatio&&Math.abs((image.width/image.height)/template.aspectRatio-1)>.025)throw Error("Scan aspect ratio differs from template. Correct rotation or cropping before continuing.");
  return template.questions.map(q=>{
-  const bubbles=q.map(b=>inspectBubble(image,b));
+  const bubbles=q.map(b=>{const diagnostic=inspectBubble(image,b,b.reference??null);delete diagnostic.faint;return diagnostic;});
   const solids=bubbles.map((b,i)=>b.kind==="solid"?i:-1).filter(i=>i>=0);
   const uncertain=bubbles.some(b=>b.kind==="uncertain");
   const kind=uncertain?"uncertain":solids.length>1?"multiple":solids.length===1?"solid":"blank";
@@ -150,4 +158,14 @@ export async function decodeImage(file){
   const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.fillStyle="white";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0);
   return ctx.getImageData(0,0,canvas.width,canvas.height);
  }finally{bitmap.close();}
+}
+
+export function attachBlankProfiles(image,template,count){
+ validateTemplate(template,count);
+ return validateTemplate({...template,questions:template.questions.map(q=>q.map(b=>{
+  const d=inspectBubble(image,b);
+  if(d.background<100||d.fill>.38||d.coverage>.38)throw Error("Reference contains filled or unreadable bubbles. Use a clean blank sheet.");
+  const reference=Object.fromEntries(["fill","core","edge","coverage","faint","imbalance"].map(k=>[k,Number(d[k].toFixed(4))]));
+  return {...b,reference};
+ }))},count);
 }
