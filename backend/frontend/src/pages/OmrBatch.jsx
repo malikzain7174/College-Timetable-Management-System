@@ -21,7 +21,21 @@ export default function OmrBatch({exam,disabled}){
  const [batch,setBatch]=useState(()=>crypto.randomUUID());
  async function load(after=0){try{const {data}=await api.get(apiUrl(base),{params:{after}});setSaved(old=>after?[...old,...data.data]:data.data);setNext(data.next);}catch(e){setError(err(e));}}
  async function chooseTemplate(e){const f=e.target.files?.[0];e.target.value="";if(!f)return;setTemplate(null);setError("");try{if(f.size>200000)throw Error("Template too large.");setTemplate(validateTemplate(JSON.parse(await f.text()),exam.QuestionCount));}catch(e){setError(err(e));}}
- async function choose(e){const files=Array.from(e.target.files||[]);e.target.value="";if(!files.length)return;setError("");setBusy(true);try{const expanded=await expandSheetFiles(files);setBatch(crypto.randomUUID());setRows(expanded.map((file,i)=>({id:i,file,rollNumber:"",confirmed:false,status:"ready"})));}catch(e){setError(err(e));}finally{setBusy(false);}}
+ async function pdfPages(file,maxSheets,maxBytes){
+  if(file.size>4*1024*1024||maxSheets<1)throw Error("PDF exceeds 4 MB or batch capacity.");
+  const pages=[];let count=1,total=0;
+  for(let page=1;page<=count;page++){
+   const {data}=await api.post(apiUrl("/api/omr/exams/"+exam.ExamId+"/pdf-page"),file,{headers:{"Content-Type":"application/pdf"},params:{page}});
+   const result=data.data;
+   if(!Number.isInteger(result.count)||result.count<1||result.count>maxSheets||result.page!==page||typeof result.image!=="string"||(page>1&&result.count!==count))throw Error("Invalid PDF page count or response.");
+   count=result.count;
+   const decoded=Uint8Array.from(atob(result.image),c=>c.charCodeAt(0));
+   total+=decoded.length;if(total>maxBytes||decoded.length>20*1024*1024)throw Error("PDF expanded size exceeds batch limit.");
+   pages.push(new File([decoded],file.name.slice(0,-4).slice(0,220)+"-page-"+page+".png",{type:"image/png"}));
+  }
+  return pages;
+ }
+ async function choose(e){const files=Array.from(e.target.files||[]);e.target.value="";if(!files.length)return;setError("");setBusy(true);try{const expanded=await expandSheetFiles(files,pdfPages);setBatch(crypto.randomUUID());setRows(expanded.map((file,i)=>({id:i,file,rollNumber:"",confirmed:false,status:"ready"})));}catch(e){setError(err(e));}finally{setBusy(false);}}
  function patch(id,changes){setRows(old=>old.map(r=>r.id===id?{...r,...changes}:r));}
  async function detectRolls(){
   const config=rollMode==="text"?textRegion:rollGrid;
@@ -70,7 +84,7 @@ export default function OmrBatch({exam,disabled}){
  <label>Roll number recognition method <select value={rollMode} disabled={busy||disabled} onChange={e=>setRollMode(e.target.value)}><option value="bubble">Digit bubbles</option><option value="text" disabled={!supportsPrintedRoll()}>Printed number (experimental OCR)</option></select></label>
  {rollMode==="bubble"?<OmrRollCalibration disabled={busy||disabled} onApply={setRollGrid}/>:<OmrTextCalibration disabled={busy||disabled} onApply={setTextRegion}/>}
  {!supportsPrintedRoll()&&<p>Printed OCR unavailable in this browser. Bubble recognition and manual entry remain available.</p>}
- <label>Student images or ZIP archives (up to 250 sheets)<input type="file" multiple accept="image/png,image/jpeg,image/webp,.zip,application/zip" disabled={busy||disabled} onChange={choose}/></label>
+ <label>Student images, ZIP or PDF (up to 250 sheets; PDF requires server rendering)<input type="file" multiple accept="image/png,image/jpeg,image/webp,.zip,application/zip,.pdf,application/pdf" disabled={busy||disabled} onChange={choose}/></label>
  {rows.length>0&&<><button type="button" disabled={busy||disabled||(rollMode==="text"?(!textRegion||!supportsPrintedRoll()):!rollGrid)} onClick={detectRolls}>Detect roll numbers</button><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"||!!r.sheetId} onChange={e=>patch(r.id,{rollNumber:e.target.value,confirmed:false})}/>{r.candidate&&<small>Detected: {r.candidate}</small>}{r.rollError&&<p>{r.rollError}</p>}<label><input type="checkbox" checked={r.confirmed} disabled={busy||r.status==="saved"||!r.rollNumber} onChange={e=>patch(r.id,{confirmed:e.target.checked})}/> Confirm roll number</label></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
  <h3>Saved student records</h3><button type="button" disabled={busy||disabled} onClick={()=>load()}>Refresh records</button>
  <div style={{overflowX:"auto"}}><table><thead><tr><th>Roll number</th><th>Review required</th><th>Correct</th><th>Wrong</th><th>Invalid</th><th>Blank</th><th>Final marks</th><th>Action</th></tr></thead><tbody>{saved.map(s=><tr key={s.SheetId}><td>{s.RollNumber}</td><td>{s.counts.review}</td><td>{s.counts.correct}</td><td>{s.counts.wrong}</td><td>{s.counts.invalid}</td><td>{s.counts.blank}</td><td>{s.finalMarks??"Pending"}</td><td><button type="button" disabled={busy||!!review} onClick={()=>openReview(s.SheetId)}>Review</button></td></tr>)}</tbody></table></div>
