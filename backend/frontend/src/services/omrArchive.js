@@ -38,11 +38,12 @@ export async function extractZip(file,maxSheets=250){
  for(const e of entries){const data=await unpack(bytes.subarray(e.offset,e.offset+e.compressed),e.method,e.size);if(crc32(data)!==e.crc)fail();result.push(new File([data],e.name,{type:e.type}));}
  return result;
 }
-export async function expandSheetFiles(files){
+export async function expandSheetFiles(files,renderPdf){
  const out=[];let total=0;
  for(const file of files){
-  if(extension(file.name)==="pdf")throw Error("PDF rendering is not enabled yet. Export its pages to images first.");
-  const items=extension(file.name)==="zip"?await extractZip(file,250-out.length):[file];
+  const ext=extension(file.name);
+  if(ext==="pdf"&&!renderPdf)throw Error("PDF rendering is not configured. Export pages to images first.");
+  const items=ext==="pdf"?await renderPdf(file,250-out.length,250*MB-total):ext==="zip"?await extractZip(file,250-out.length):[file];
   for(const item of items){if(!Object.values(types).includes(item.type)||item.size>20*MB||out.length>=250||(total+=item.size)>250*MB)throw Error("Select supported images, up to 250 sheets and 250 MB expanded per batch.");out.push(item);}
  }
  return out;
