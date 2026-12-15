@@ -107,4 +107,27 @@ router.put('/:id/sheets/:sheetId/review',async(req,res)=>{
  });
  res.json({data});
 });
+const {parseEvidence}=require('../omr/evidence');
+router.put('/:id/sheets/:sheetId/evidence',express.json({limit:'4400kb'}),async(req,res)=>{
+ const id=positiveId(req.params.id,'exam'),sheetId=positiveId(req.params.sheetId,'sheet');
+ await withPgTransaction(async c=>{
+  const exam=await sheetExam(c,req,id,true);
+  const {rows:[sheet]}=await c.query('SELECT "FileHash" FROM "OmrSheets" WHERE "ExamId"=$1 AND "SheetId"=$2 FOR UPDATE',[id,sheetId]);
+  if(!sheet)throw new HttpError(404,'Sheet not found.');
+  const evidence=parseEvidence(req.body,exam.QuestionCount,sheet.FileHash);
+  const {rowCount}=await c.query('INSERT INTO "OmrScanEvidence" ("SheetId","MimeType","ImageBytes","Template") VALUES ($1,$2,$3,$4::jsonb) ON CONFLICT DO NOTHING',[sheetId,evidence.mimeType,evidence.bytes,JSON.stringify(evidence.template)]);
+  if(!rowCount)throw new HttpError(409,'Original evidence already saved.');
+ });
+ res.status(201).json({success:true});
+});
+router.get('/:id/sheets/:sheetId/evidence',async(req,res)=>{
+ const id=positiveId(req.params.id,'exam'),sheetId=positiveId(req.params.sheetId,'sheet');
+ const evidence=await withPgTransaction(async c=>{
+  await sheetExam(c,req,id,true);
+  const {rows:[row]}=await c.query('SELECT v."MimeType",v."ImageBytes",v."Template" FROM "OmrScanEvidence" v JOIN "OmrSheets" s USING ("SheetId") WHERE s."ExamId"=$1 AND s."SheetId"=$2',[id,sheetId]);
+  if(!row)throw new HttpError(404,'No original scan evidence saved.');
+  return row;
+ });
+ res.json({data:{mimeType:evidence.MimeType,image:evidence.ImageBytes.toString('base64'),template:evidence.Template}});
+});
 module.exports=router;
