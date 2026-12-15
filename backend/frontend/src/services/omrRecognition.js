@@ -25,11 +25,16 @@ export function inspectBubble(image,b){
  const background=bg/n;let dark=0,center=0,cn=0,inner=0,inCount=0,outer=0,outCount=0;
  for(const p of pixels){const ink=p.v<background-55;if(ink)dark++;if(p.d<=.35){cn++;if(ink)center++;}if(p.d<=.72){inCount++;if(ink)inner++;}else{outCount++;if(ink)outer++;}}
  const fill=inner/inCount,core=center/cn,edge=outer/outCount,coverage=dark/pixels.length;
- const kind=background<160?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":fill<=.035&&edge<=.10?"blank":"uncertain";
+ const faint=pixels.filter(p=>p.d<=.72&&p.v>=background-55&&p.v<background-18).length/inCount;
+ const inkPixels=pixels.filter(p=>p.v<background-55&&p.d<=.72);
+ const diagonal=(sign)=>inkPixels.filter(p=>Math.abs(p.y-sign*p.x)<.15).length/Math.max(1,inkPixels.length);
+ const pos=diagonal(1),neg=diagonal(-1);
+ const cross=coverage<.55&&pos>.32&&neg>.32&&inkPixels.filter(p=>Math.abs(p.x)>.25&&Math.abs(p.y)>.25).length>=8;
+ const kind=background<160?"uncertain":fill>=.88&&core>=.88&&coverage>=.80?"solid":fill<=.035&&edge<=.10&&faint<.12?"blank":"uncertain";
  const sectors=Array.from({length:4},()=>({ink:0,total:0}));
  for(const p of pixels){const s=sectors[(p.x>=0?1:0)+(p.y>=0?2:0)];s.total++;if(p.v<background-55)s.ink++;}
  const imbalance=Math.max(...sectors.map(s=>s.ink/Math.max(1,s.total)))-Math.min(...sectors.map(s=>s.ink/Math.max(1,s.total)));
- const hint=kind!=="uncertain"?null:background<160?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
+ const hint=kind!=="uncertain"?null:background<160?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":cross?"possible_cross":faint>=.12&&fill<.65?"faint_or_erased":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
  return {fill,core,edge,coverage,background,kind,hint,imbalance};
 }
 export function analyzeImage(image,template,count){
