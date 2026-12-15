@@ -196,7 +196,7 @@ router.get('/:id/ocr-capability',async(req,res)=>{
 router.post('/:id/ocr-roll',express.raw({type:'image/png',limit:'1mb'}),async(req,res)=>{
  const id=positiveId(req.params.id,'exam');
  await withPgTransaction(async c=>{await sheetExam(c,req,id,true);});
- const result=await recognizeCrop(req.body,Number(req.query.digits));
+ const result=await recognizeCrop(req.body,Number(req.query.digits),req.query.mode??'printed');
  res.set('Cache-Control','no-store').json({data:result});
 });
 module.exports=router;
