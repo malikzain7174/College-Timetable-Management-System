@@ -39,3 +39,15 @@ export function buildPerspectiveBlock({first,optionEnd,last,lastEnd,rows,r}){
   return {x:(a.x+ax*u+bx*v)/w,y:(a.y+ay*u+by*v)/w,r};
  }));
 }
+
+export const HSSC_I_BLOCKS=Object.freeze([11,11,11,11,12,4,4,4,4,4,4]);
+export function hsscBlockAt(mapped){
+ if(!Number.isInteger(mapped)||mapped<0||mapped>80)throw Error("Invalid HSSC-I mapped question count.");
+ let start=0;
+ for(const rows of HSSC_I_BLOCKS){
+  if(mapped===start)return {start:start+1,end:start+rows,rows};
+  start+=rows;
+ }
+ if(mapped===80)return null;
+ throw Error("HSSC-I blocks must be mapped in the printed question order.");
+}
