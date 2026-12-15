@@ -75,6 +75,39 @@ async function main(){
  await page.getByText("Answer key locked.",{exact:true}).waitFor();
  assert.equal(await page.getByLabel("Answers",{exact:true}).isDisabled(),true);
  await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).waitFor();
+ const template={aspectRatio:1,questions:Array.from({length:4},(_,q)=>Array.from({length:4},(_,a)=>({x:.2+a*.2,y:.2+q*.2,r:.035})))};
+ const png=await page.evaluate(t=>{
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=400;
+  const c=canvas.getContext("2d");c.fillStyle="white";c.fillRect(0,0,400,400);
+  t.questions.forEach((row,q)=>row.forEach((b,a)=>{
+   c.beginPath();c.arc(b.x*400,b.y*400,b.r*400,0,Math.PI*2);c.strokeStyle="black";c.lineWidth=1;c.stroke();
+   if(a===q){c.fillStyle="black";c.fill();}
+  }));
+  return canvas.toDataURL("image/png").split(",")[1];
+ },template);
+ await page.getByLabel("Calibrated JSON template").setInputFiles({name:"qa-template.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(template))});
+ await page.getByText("Template ready",{exact:true}).waitFor();
+ await page.getByLabel(/Student images, ZIP or PDF/).setInputFiles({name:"qa-sheet.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+ await page.getByLabel("Roll number for qa-sheet.png").fill("0001");
+ await page.getByLabel("Confirm roll number",{exact:true}).check();
+ await page.getByRole("button",{name:"Process / retry unsaved sheets",exact:true}).click();
+ await page.getByText("1 / 1 records saved",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Review",exact:true}).click();
+ await page.getByRole("heading",{name:"Review roll number 0001",exact:true}).waitFor();
+ for(let q=1;q<=4;q++)await page.getByLabel("Question "+q+" verified marking",{exact:true}).selectOption("ABCD"[q-1]);
+ await page.getByRole("button",{name:"Save verification",exact:true}).click();
+ await page.getByText("Review saved.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Close review",exact:true}).click();
+ await page.getByRole("button",{name:"Compile / refresh results",exact:true}).click();
+ await page.getByRole("cell",{name:"4 / 4",exact:true}).waitFor();
+ await page.getByLabel("I confirm all 1 expected student sheets are included and verified.").check();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Approve results",exact:true}).click();
+ await page.getByRole("button",{name:"Publish results",exact:true}).waitFor();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Publish results",exact:true}).click();
+ await page.getByText(/Published internally on/).waitFor();
+ assert.equal(await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).count(),0);
  await page.screenshot({path:path.join(out,"omr-exam-desktop.png"),fullPage:true});
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await page.goto(base+"/subjects");
