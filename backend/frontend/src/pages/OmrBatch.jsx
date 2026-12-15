@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useState,useEffect} from "react";
 import {expandSheetFiles} from "../services/omrArchive";
 import OmrCalibration from "./OmrCalibration";
 import OmrRollCalibration from "./OmrRollCalibration";
@@ -15,6 +15,10 @@ export default function OmrBatch({exam,disabled}){
  const [template,setTemplate]=useState(null),[rows,setRows]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(""),[saved,setSaved]=useState([]),[next,setNext]=useState(null);
  const [rollGrid,setRollGrid]=useState(null);
  const [textRegion,setTextRegion]=useState(null);
+ const [serverOcr,setServerOcr]=useState(false);
+ useEffect(()=>{let live=true;setServerOcr(false);api.get(apiUrl("/api/omr/exams/"+exam.ExamId+"/ocr-capability")).then(r=>{if(live)setServerOcr(r.data.data.enabled===true);}).catch(()=>{});return()=>{live=false;};},[exam.ExamId]);
+ const serverRecognize=serverOcr?async(blob,digits)=>{const r=await api.post(apiUrl("/api/omr/exams/"+exam.ExamId+"/ocr-roll"),blob,{headers:{"Content-Type":"image/png"},params:{digits}});return r.data.data;}:undefined;
+ const ocrAvailable=supportsPrintedRoll()||serverOcr;
  const [rollMode,setRollMode]=useState("bubble");
  const [review,setReview]=useState(null);
  async function openReview(id){setBusy(true);setError("");try{const {data}=await api.get(apiUrl(base+"/"+id));setReview(data.data);}catch(e){setError(err(e));}finally{setBusy(false);}}
@@ -39,12 +43,12 @@ export default function OmrBatch({exam,disabled}){
  function patch(id,changes){setRows(old=>old.map(r=>r.id===id?{...r,...changes}:r));}
  async function detectRolls(){
   const config=rollMode==="text"?textRegion:rollGrid;
-  if(!config||busy||disabled||(rollMode==="text"&&!supportsPrintedRoll()))return;
+  if(!config||busy||disabled||(rollMode==="text"&&!ocrAvailable))return;
   setBusy(true);setError("");
   try{for(const r of rows.filter(r=>r.status!=="saved"&&!r.confirmed&&!r.sheetId)){
    try{const image=await decodeImage(r.file);
     if(Math.abs((image.width/image.height)/config.aspectRatio-1)>.025)throw Error("Scan dimensions do not match roll number calibration.");
-    const result=rollMode==="text"?await recognizePrintedRoll(image,config.region,config.digits):recognizeRollNumber(image,config.grid);
+    const result=rollMode==="text"?await recognizePrintedRoll(image,config.region,config.digits,serverRecognize):recognizeRollNumber(image,config.grid);
     patch(r.id,{candidate:result.candidate,rollNumber:result.complete?result.candidate:"",confirmed:false,rollError:result.complete?"":"Unclear digit: verify manually."});
    }catch(e){patch(r.id,{candidate:"",rollError:err(e),confirmed:false});}
   }}finally{setBusy(false);}
@@ -81,11 +85,11 @@ export default function OmrBatch({exam,disabled}){
  <OmrCalibration count={exam.QuestionCount} disabled={busy||disabled||rows.some(r=>r.status==="saved")} onApply={setTemplate}/>
  <p role="status">{template?"Template ready":"No template selected"}</p>
  <label>Calibrated JSON template <input type="file" accept=".json" disabled={busy||disabled||rows.some(r=>r.status==="saved")} onChange={chooseTemplate}/></label>
- <label>Roll number recognition method <select value={rollMode} disabled={busy||disabled} onChange={e=>setRollMode(e.target.value)}><option value="bubble">Digit bubbles</option><option value="text" disabled={!supportsPrintedRoll()}>Printed number (experimental OCR)</option></select></label>
- {rollMode==="bubble"?<OmrRollCalibration disabled={busy||disabled} onApply={setRollGrid}/>:<OmrTextCalibration disabled={busy||disabled} onApply={setTextRegion}/>}
- {!supportsPrintedRoll()&&<p>Printed OCR unavailable in this browser. Bubble recognition and manual entry remain available.</p>}
+ <label>Roll number recognition method <select value={rollMode} disabled={busy||disabled} onChange={e=>setRollMode(e.target.value)}><option value="bubble">Digit bubbles</option><option value="text" disabled={!ocrAvailable}>Printed number (experimental OCR)</option></select></label>
+ {rollMode==="bubble"?<OmrRollCalibration disabled={busy||disabled} onApply={setRollGrid}/>:<OmrTextCalibration disabled={busy||disabled} onApply={setTextRegion} serverRecognize={serverRecognize}/>}
+ {!ocrAvailable&&<p>Printed OCR unavailable in this browser and server. Bubble recognition and manual entry remain available.</p>}
  <label>Student images, ZIP or PDF (up to 250 sheets; PDF requires server rendering)<input type="file" multiple accept="image/png,image/jpeg,image/webp,.zip,application/zip,.pdf,application/pdf" disabled={busy||disabled} onChange={choose}/></label>
- {rows.length>0&&<><button type="button" disabled={busy||disabled||(rollMode==="text"?(!textRegion||!supportsPrintedRoll()):!rollGrid)} onClick={detectRolls}>Detect roll numbers</button><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"||!!r.sheetId} onChange={e=>patch(r.id,{rollNumber:e.target.value,confirmed:false})}/>{r.candidate&&<small>Detected: {r.candidate}</small>}{r.rollError&&<p>{r.rollError}</p>}<label><input type="checkbox" checked={r.confirmed} disabled={busy||r.status==="saved"||!r.rollNumber} onChange={e=>patch(r.id,{confirmed:e.target.checked})}/> Confirm roll number</label></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
+ {rows.length>0&&<><button type="button" disabled={busy||disabled||(rollMode==="text"?(!textRegion||!ocrAvailable):!rollGrid)} onClick={detectRolls}>Detect roll numbers</button><p>{done} / {rows.length} records saved</p><progress max={rows.length} value={done}/><div style={{overflowX:"auto"}}><table><thead><tr><th>File</th><th>Roll number</th><th>Status</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.file.name}</td><td><input aria-label={"Roll number for "+r.file.name} value={r.rollNumber} disabled={busy||r.status==="saved"||!!r.sheetId} onChange={e=>patch(r.id,{rollNumber:e.target.value,confirmed:false})}/>{r.candidate&&<small>Detected: {r.candidate}</small>}{r.rollError&&<p>{r.rollError}</p>}<label><input type="checkbox" checked={r.confirmed} disabled={busy||r.status==="saved"||!r.rollNumber} onChange={e=>patch(r.id,{confirmed:e.target.checked})}/> Confirm roll number</label></td><td>{r.status}{r.error&&<p role="alert">{r.error}</p>}</td></tr>)}</tbody></table></div><button type="button" className="primary-action" disabled={busy||disabled||!template||done===rows.length} onClick={process}>{busy?"Processing…":"Process / retry unsaved sheets"}</button></>}
  <h3>Saved student records</h3><button type="button" disabled={busy||disabled} onClick={()=>load()}>Refresh records</button>
  <div style={{overflowX:"auto"}}><table><thead><tr><th>Roll number</th><th>Review required</th><th>Correct</th><th>Wrong</th><th>Invalid</th><th>Blank</th><th>Final marks</th><th>Action</th></tr></thead><tbody>{saved.map(s=><tr key={s.SheetId}><td>{s.RollNumber}</td><td>{s.counts.review}</td><td>{s.counts.correct}</td><td>{s.counts.wrong}</td><td>{s.counts.invalid}</td><td>{s.counts.blank}</td><td>{s.finalMarks??"Pending"}</td><td><button type="button" disabled={busy||!!review} onClick={()=>openReview(s.SheetId)}>Review</button></td></tr>)}</tbody></table></div>
  {next&&<button type="button" disabled={busy||disabled} onClick={()=>load(next)}>Load more</button>}
