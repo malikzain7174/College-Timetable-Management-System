@@ -2,17 +2,19 @@ import {useEffect,useState} from "react";
 import {api,apiUrl} from "../config/api";
 import OmrScanKey from "./OmrScanKey";
 import OmrBatch from "./OmrBatch";
+import OmrResults from "./OmrResults";
 const base="/api/omr/exams";
 const message=e=>e.response?.data?.message||e.message||"Request failed.";
 const normalized=s=>s.toUpperCase().replace(/[\s,]+/g,"");
 export default function OmrExams(){
  const [assignments,setAssignments]=useState([]),[exams,setExams]=useState([]),[selected,setSelected]=useState(null),[key,setKey]=useState(null),[answers,setAnswers]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
+ const [frozen,setFrozen]=useState(false);
  const [form,setForm]=useState({sectionSubjectId:"",title:"",examDate:"",questionCount:80,marksPerCorrect:1});
  const change=(name,value)=>setForm(f=>({...f,[name]:value}));
  async function refresh(){const {data}=await api.get(apiUrl(base));setExams(data.data);}
  useEffect(()=>{let live=true;Promise.all([api.get(apiUrl(base+"/assignments")),api.get(apiUrl(base))]).then(([a,e])=>{if(live){setAssignments(a.data.data);setExams(e.data.data);}}).catch(e=>{if(live)setError(message(e));}).finally(()=>{if(live)setLoading(false);});return()=>{live=false;};},[]);
  async function run(fn){setBusy(true);setError("");setNotice("");try{await fn();}catch(e){setError(message(e));}finally{setBusy(false);}}
- async function open(exam){setSelected(null);setKey(null);setAnswers("");const {data}=await api.get(apiUrl(base+"/"+exam.ExamId+"/key"));setSelected(exam);setKey(data.data);setAnswers(data.data.Answers||"");}
+ async function open(exam){setFrozen(false);setSelected(null);setKey(null);setAnswers("");const {data}=await api.get(apiUrl(base+"/"+exam.ExamId+"/key"));setSelected(exam);setKey(data.data);setAnswers(data.data.Answers||"");}
  async function create(e){e.preventDefault();await run(async()=>{const {data}=await api.post(apiUrl(base),{...form,sectionSubjectId:Number(form.sectionSubjectId),questionCount:Number(form.questionCount),marksPerCorrect:Number(form.marksPerCorrect)});await refresh();await open(data.data);setNotice("Examination created.");});}
  async function upload(e){const file=e.target.files?.[0];e.target.value="";if(!file)return;await run(async()=>{if(file.size>16000)throw Error("Answer key file is too large.");const value=normalized(await file.text());if(!/^[ABCD]+$/.test(value)||value.length!==selected.QuestionCount)throw Error("Use a TXT or CSV file containing exactly "+selected.QuestionCount+" letters A–D, in question order.");setAnswers(value);setNotice("Answer key imported. Review all answers before saving.");});}
  const letters=normalized(answers),valid=!!selected&&letters.length===selected.QuestionCount&&/^[ABCD]+$/.test(letters),locked=!!key?.LockedAt,dirty=letters!==(key?.Answers||"");
@@ -39,6 +41,7 @@ export default function OmrExams(){
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(78px,1fr))",gap:8}}>{Array.from({length:selected.QuestionCount},(_,i)=><div key={i} style={{border:"1px solid #999",borderRadius:6,padding:8}}>Q{i+1}: <strong>{letters[i]||"?"}</strong></div>)}</div>
  <p><button className="primary-action" type="button" disabled={busy||locked||!valid||!dirty} onClick={save}>Save draft</button>{" "}<button type="button" disabled={busy||locked||!valid||dirty||!key.Revision} onClick={lock}>Verify and lock</button></p>
  {!locked&&<OmrScanKey key={selected.ExamId} count={selected.QuestionCount} onImport={setAnswers}/>}<p>PDF import is not enabled yet.</p></section>}
- {selected&&locked&&<OmrBatch key={selected.ExamId} exam={selected} disabled={busy}/>}
+ {selected&&locked&&<OmrResults key={"results-"+selected.ExamId} exam={selected} onFreeze={setFrozen}/>}
+ {selected&&locked&&!frozen&&<OmrBatch key={selected.ExamId} exam={selected} disabled={busy}/>}
  </section>;
 }
