@@ -39,7 +39,7 @@ export default function OmrBatch({exam,disabled}){
    patch(r.id,{status:"processing",error:""});
    try{
     const image=await decodeImage(r.file);
-    const observations=analyzeImage(image,template,exam.QuestionCount).map(o=>({kind:o.kind,option:o.kind==="solid"?o.option:null}));
+    const observations=analyzeImage(image,template,exam.QuestionCount).map(o=>({kind:o.kind,option:o.kind==="solid"?o.option:null,diagnostics:o.bubbles.map(b=>({...b,fill:Number(b.fill.toFixed(4)),core:Number(b.core.toFixed(4)),edge:Number(b.edge.toFixed(4)),coverage:Number(b.coverage.toFixed(4)),imbalance:Number(b.imbalance.toFixed(4)),background:Number(b.background.toFixed(2))}))}));
     const hash=await crypto.subtle.digest("SHA-256",await r.file.arrayBuffer());
     const fileHash=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
     let sheetId=r.sheetId;
