@@ -1,10 +1,11 @@
 import {useRef,useState,useEffect} from "react";
-import {decodeImage} from "../services/omrRecognition";
+import {decodeImage,attachBlankProfiles} from "../services/omrRecognition";
 import {buildBlock,buildPerspectiveBlock,makeTemplate,hsscBlockAt} from "../services/omrCalibration";
 export default function OmrCalibration({count,onApply,disabled}){
  const [image,setImage]=useState(null),[anchors,setAnchors]=useState([]),[questions,setQuestions]=useState([]),[rows,setRows]=useState(20),[radius,setRadius]=useState(.008),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [perspective,setPerspective]=useState(false);
  const [preset,setPreset]=useState(false);
+ const [blankProfile,setBlankProfile]=useState(false);
  const block=preset?hsscBlockAt(questions.length):null;
  const needed=perspective?4:3;
  const canvas=useRef(null);
@@ -15,13 +16,13 @@ export default function OmrCalibration({count,onApply,disabled}){
  },[image,anchors,questions]);
  async function read(e){const f=e.target.files?.[0];e.target.value="";if(!f)return;setBusy(true);setError("");try{setImage(await decodeImage(f));setAnchors([]);setQuestions([]);}catch(e){setError(e.message);}finally{setBusy(false);}}
  function click(e){if(disabled||busy||anchors.length===needed)return;const r=e.currentTarget.getBoundingClientRect();setAnchors(old=>[...old,{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}]);}
- function add(){setError("");try{const block=(perspective?buildPerspectiveBlock:buildBlock)({first:anchors[0],optionEnd:anchors[1],last:anchors[2],lastEnd:anchors[3],rows:block?.rows??Number(rows),r:Number(radius)});const q=[...questions,...block];if(q.length>count)throw Error("Block exceeds exam question count.");makeTemplate(q,image.width,image.height,q.length);setQuestions(q);setAnchors([]);}catch(e){setError(e.message);}}
- function apply(download){setError("");try{const t=makeTemplate(questions,image.width,image.height,count);if(download){const url=URL.createObjectURL(new Blob([JSON.stringify(t,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="omr-template.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}else onApply(t);}catch(e){setError(e.message);}}
+ function add(){setError("");try{const block=(perspective?buildPerspectiveBlock:buildBlock)({first:anchors[0],optionEnd:anchors[1],last:anchors[2],lastEnd:anchors[3],rows:preset?hsscBlockAt(questions.length)?.rows:Number(rows),r:Number(radius)});const q=[...questions,...block];if(q.length>count)throw Error("Block exceeds exam question count.");makeTemplate(q,image.width,image.height,q.length);setQuestions(q);setAnchors([]);}catch(e){setError(e.message);}}
+ function apply(download){setError("");try{const geometry=makeTemplate(questions,image.width,image.height,count);const t=blankProfile?attachBlankProfiles(image,geometry,count):geometry;if(download){const url=URL.createObjectURL(new Blob([JSON.stringify(t,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="omr-template.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}else onApply(t);}catch(e){setError(e.message);}}
  return <details style={{margin:"12px 0"}}><summary>Build template from blank sheet</summary>
  <p>Upload a reference scan. For each question block, click first-row A, first-row D, then last-row A. In perspective mode also click last-row D. Add blocks in question order. Use aligned scans with the resulting template.</p>
  <label>Blank reference image<input type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled||busy} onChange={read}/></label>
  {error&&<p role="alert">{error}</p>}
- {image&&<>{count===80&&<label><input type="checkbox" checked={preset} disabled={disabled||busy||questions.length>0} onChange={e=>{setPreset(e.target.checked);setAnchors([]);}}/> HSSC-I 80 MCQ layout preset</label>}{block&&<p>Map Q{block.start}–Q{block.end} ({block.rows} rows), then continue to the next printed block.</p>}<label><input type="checkbox" checked={perspective} disabled={disabled||busy} onChange={e=>{setPerspective(e.target.checked);setAnchors([]);}}/> Four-corner perspective calibration</label><p>Next anchor: {anchors.length===needed?"Ready to add":["First row A","First row D","Last row A","Last row D"][anchors.length]}</p>
+ {image&&<><label><input type="checkbox" checked={blankProfile} disabled={disabled||busy} onChange={e=>setBlankProfile(e.target.checked)}/> Compare printed letters against this clean blank reference</label><p>Enable only when the reference is completely unattempted and matches the student sheet printing. All recognition remains subject to review.</p>{count===80&&<label><input type="checkbox" checked={preset} disabled={disabled||busy||questions.length>0} onChange={e=>{setPreset(e.target.checked);setAnchors([]);}}/> HSSC-I 80 MCQ layout preset</label>}{block&&<p>Map Q{block.start}–Q{block.end} ({block.rows} rows), then continue to the next printed block.</p>}<label><input type="checkbox" checked={perspective} disabled={disabled||busy} onChange={e=>{setPerspective(e.target.checked);setAnchors([]);}}/> Four-corner perspective calibration</label><p>Next anchor: {anchors.length===needed?"Ready to add":["First row A","First row D","Last row A","Last row D"][anchors.length]}</p>
  <canvas ref={canvas} onClick={click} aria-label="Blank OMR sheet calibration canvas" style={{width:"100%",height:"auto",cursor:"crosshair",display:"block"}}/>
  <label>Rows in block<input type="number" min="1" max={count} value={block?.rows??rows} disabled={disabled||preset} onChange={e=>setRows(e.target.value)}/></label>
  <label>Bubble radius (fraction of shorter page edge)<input type="number" min=".002" max=".04" step=".001" value={radius} disabled={disabled} onChange={e=>setRadius(e.target.value)}/></label>
