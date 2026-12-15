@@ -1,0 +1,38 @@
+name: OMR browser dependencies
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/omr-browser-dependencies.yml'
+      - 'backend/frontend/package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and lock browser libraries
+        working-directory: backend/frontend
+        run: |
+          npm install --save-exact pdfjs-dist tesseract.js @techstark/opencv-js
+          npm ci
+          npm ls pdfjs-dist tesseract.js @techstark/opencv-js
+      - name: Build and verify dependencies
+        working-directory: backend/frontend
+        run: |
+          npm run build
+          npm audit --audit-level=high
+      - name: Export resolved dependencies
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: omr-browser-dependency-lock
+          path: |
+            backend/frontend/package.json
+            backend/frontend/package-lock.json
+          retention-days: 7
