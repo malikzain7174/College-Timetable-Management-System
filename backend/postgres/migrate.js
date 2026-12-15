@@ -21,7 +21,8 @@ const migrations = [
   "012_omr_examinations",
   "013_omr_sheets",
   "014_omr_review",
-  "015_omr_evidence"
+  "015_omr_evidence",
+  "016_omr_publication"
 ];
 const baseTables = [
   "AcademicSessions", "Campuses", "ClassYears", "Departments", "PasswordResetTokens",
