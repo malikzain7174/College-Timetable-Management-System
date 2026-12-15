@@ -75,8 +75,36 @@ router.get('/:id/sheets',async(req,res)=>{
   const after=Number(req.query.after||0);
   if(!Number.isInteger(after)||after<0||after>2147483647)throw new HttpError(400,'Invalid page cursor.');
   const {rows}=await c.query('SELECT * FROM "OmrSheets" WHERE "ExamId"=$1 AND "SheetId">$2 ORDER BY "SheetId" LIMIT 100',[id,after]);
-  return rows.map(({Observations,...row})=>{const result=grade(exam.Answers.split(''),Observations,{marksPerCorrect:Number(exam.MarksPerCorrect)});return {...row,counts:result.counts,finalMarks:result.finalMarks,requiresReview:result.requiresReview};});
+  return rows.map(({Observations,ReviewedObservations,...row})=>{const result=grade(exam.Answers.split(''),ReviewedObservations||Observations,{marksPerCorrect:Number(exam.MarksPerCorrect)});return {...row,counts:result.counts,finalMarks:result.finalMarks,requiresReview:result.requiresReview};});
  });
  res.json({data,next:data.length===100?data.at(-1).SheetId:null});
+});
+const {parseReview}=require('../omr/reviewValidation');
+router.get('/:id/sheets/:sheetId',async(req,res)=>{
+ const id=positiveId(req.params.id,'exam'),sheetId=positiveId(req.params.sheetId,'sheet');
+ const data=await withPgTransaction(async c=>{
+  const exam=await sheetExam(c,req,id,true);
+  const {rows:[sheet]}=await c.query('SELECT * FROM "OmrSheets" WHERE "ExamId"=$1 AND "SheetId"=$2',[id,sheetId]);
+  if(!sheet)throw new HttpError(404,'Sheet not found.');
+  return {...sheet,result:grade(exam.Answers.split(''),sheet.ReviewedObservations||sheet.Observations,{marksPerCorrect:Number(exam.MarksPerCorrect)})};
+ });
+ res.json({data});
+});
+router.put('/:id/sheets/:sheetId/review',async(req,res)=>{
+ const id=positiveId(req.params.id,'exam'),sheetId=positiveId(req.params.sheetId,'sheet');
+ const data=await withPgTransaction(async c=>{
+  const exam=await sheetExam(c,req,id,true);
+  const x=parseReview(req.body,exam.QuestionCount);
+  const {rows:[sheet]}=await c.query('SELECT * FROM "OmrSheets" WHERE "ExamId"=$1 AND "SheetId"=$2 FOR UPDATE',[id,sheetId]);
+  if(!sheet)throw new HttpError(404,'Sheet not found.');
+  if(sheet.ReviewRevision!==x.revision)throw new HttpError(409,'Review changed. Reload before saving.');
+  if(sheet.KeyRevision!==exam.Revision)throw new HttpError(409,'Answer key revision mismatch.');
+  const result=grade(exam.Answers.split(''),x.decisions,{marksPerCorrect:Number(exam.MarksPerCorrect)});
+  const revision=x.revision+1;
+  await c.query('UPDATE "OmrSheets" SET "ReviewedObservations"=$1::jsonb,"ReviewRevision"=$2 WHERE "SheetId"=$3',[JSON.stringify(x.decisions),revision,sheetId]);
+  await c.query('INSERT INTO "OmrReviewAudit" ("SheetId","Revision","Decisions","ReviewedBy") VALUES ($1,$2,$3::jsonb,$4)',[sheetId,revision,JSON.stringify(x.decisions),req.user.userId]);
+  return {revision,result};
+ });
+ res.json({data});
 });
 module.exports=router;
