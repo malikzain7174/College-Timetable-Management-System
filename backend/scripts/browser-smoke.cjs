@@ -73,7 +73,7 @@ async function main(){
  page.once("dialog",dialog=>dialog.accept());
  await page.getByRole("button",{name:"Verify and lock",exact:true}).click();
  await page.getByText("Answer key locked.",{exact:true}).waitFor();
- assert.equal(await page.getByLabel("Answers",{exact:true}).isDisabled(),true);
+ assert.equal(await page.locator("textarea").filter({visible:true}).first().isDisabled(),true);
  await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).waitFor();
  const template={aspectRatio:1,questions:Array.from({length:4},(_,q)=>Array.from({length:4},(_,a)=>({x:.2+a*.2,y:.2+q*.2,r:.035})))};
  const png=await page.evaluate(t=>{
