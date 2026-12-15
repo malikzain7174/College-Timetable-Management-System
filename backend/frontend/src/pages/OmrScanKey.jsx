@@ -1,4 +1,5 @@
 import {useState} from "react";
+import OmrCalibration from "./OmrCalibration";
 import {analyzeImage,decodeImage,validateTemplate} from "../services/omrRecognition";
 export default function OmrScanKey({count,onImport}){
  const [template,setTemplate]=useState(null),[image,setImage]=useState(null),[observations,setObservations]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -15,6 +16,8 @@ export default function OmrScanKey({count,onImport}){
  return <div style={{border:"1px solid #999",padding:12,borderRadius:8,margin:"12px 0"}}>
  <h3>Import scanned master key (experimental)</h3>
  <p>Use a straight, tightly cropped scan matching the calibrated template. Review every answer before locking. Unclear marks will appear as question marks.</p>
+ <OmrCalibration count={count} disabled={busy} onApply={t=>{setTemplate(t);setObservations(null);}}/>
+ <p role="status">{template?"Template ready":"No template selected"}</p>
  <label>Calibrated template JSON<input type="file" accept=".json" disabled={busy} onChange={e=>read(e,"template")}/></label>
  <label>Key image<input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>read(e,"image")}/></label>
  {error&&<p role="alert">{error}</p>}
