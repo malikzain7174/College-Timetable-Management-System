@@ -54,7 +54,9 @@ export function inspectBubble(image,b,reference=null){
  const blueCore=bluePixels.filter(p=>p.d<=.35).length/cn;
  const blueFill=bluePixels.filter(p=>p.d<=.72).length/inCount;
  const denseBlue=blueCoverage>=.80&&blueCore>=.88&&blueFill>=.88;
- const blueIrregular=blueCoverage>=.025&&!denseBlue;
+ // Rim-only ink can be coloured printing or a small registration residual.
+ // Require interior colour before treating it as a partial student mark.
+ const blueIrregular=blueFill>=.025&&!denseBlue;
  // A dense printed glyph plus partial blue ink must not be accepted as a solid mark.
  const kind=background<100?"uncertain":!blueIrregular&&fill>=.88&&core>=.88&&coverage>=.80?"solid":!blueIrregular&&(rimOnly||printedMatch)?"blank":"uncertain";
  const hint=kind!=="uncertain"?null:background<100?"low_contrast":core<.15&&edge>.30?"hollow_or_edge":cross?"possible_cross":blueIrregular?"partial_blue_or_correction":faint>=.12&&fill<.65?"faint_or_erased":imbalance>.45?"partial_or_asymmetric":coverage>.55&&core<.85?"irregular_dense":"thin_or_irregular";
