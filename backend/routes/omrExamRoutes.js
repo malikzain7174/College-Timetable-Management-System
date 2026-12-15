@@ -5,28 +5,34 @@ const {parseExam,parseKey}=require('../omr/examValidation');
 const router=express.Router();
 router.use((req,res,next)=>{
  if(process.env.DB_PROVIDER!=='postgres')throw new HttpError(501,'OMR examinations require PostgreSQL.');
+ if(req.user.role!=='Admin' && (req.user.role!=='Teacher'||!Number.isInteger(req.user.teacherId)))throw new HttpError(403,'Exam access denied.');
  next();
 });
+const teacher=req=>req.user.role==='Admin'?null:req.user.teacherId;
+router.get('/assignments',async(req,res)=>{
+ const {rows}=await getPgPool().query('SELECT a."SectionSubjectId", s."SectionCode", sub."SubjectName", s."AcademicSessionId" FROM "SectionSubjects" a JOIN "Sections" s USING ("SectionId") JOIN "Subjects" sub USING ("SubjectId") WHERE a."IsActive"=1 AND s."IsActive"=1 AND ($1::int IS NULL OR a."TeacherId"=$1) ORDER BY s."SectionCode",sub."SubjectName"',[teacher(req)]);
+ res.json({data:rows});
+});
 router.get('/',async(req,res)=>{
- const {rows}=await getPgPool().query('SELECT e.*, s."SectionName", sub."SubjectName", k."LockedAt", k."Revision" FROM "OmrExams" e JOIN "SectionSubjects" a USING ("SectionSubjectId") JOIN "Sections" s ON s."SectionId"=a."SectionId" JOIN "Subjects" sub ON sub."SubjectId"=a."SubjectId" LEFT JOIN "OmrAnswerKeys" k USING ("ExamId") ORDER BY e."ExamId" DESC LIMIT 200');
+ const {rows}=await getPgPool().query('SELECT e.*, s."SectionName", sub."SubjectName", k."LockedAt", k."Revision" FROM "OmrExams" e JOIN "SectionSubjects" a USING ("SectionSubjectId") JOIN "Sections" s ON s."SectionId"=a."SectionId" JOIN "Subjects" sub ON sub."SubjectId"=a."SubjectId" LEFT JOIN "OmrAnswerKeys" k USING ("ExamId") WHERE ($1::int IS NULL OR a."TeacherId"=$1 AND a."IsActive"=1) ORDER BY e."ExamId" DESC LIMIT 200',[teacher(req)]);
  res.json({data:rows});
 });
 router.post('/',async(req,res)=>{
  const x=parseExam(req.body);
- const {rows}=await getPgPool().query('INSERT INTO "OmrExams" ("SectionSubjectId","Title","ExamDate","QuestionCount","MarksPerCorrect","CreatedBy") SELECT "SectionSubjectId",$2,$3,$4,$5,$6 FROM "SectionSubjects" WHERE "SectionSubjectId"=$1 AND "IsActive"=1 RETURNING *',[x.sectionSubjectId,x.title,x.examDate,x.questionCount,x.marksPerCorrect,req.user.userId]);
+ const {rows}=await getPgPool().query('INSERT INTO "OmrExams" ("SectionSubjectId","Title","ExamDate","QuestionCount","MarksPerCorrect","CreatedBy") SELECT "SectionSubjectId",$2,$3,$4,$5,$6 FROM "SectionSubjects" WHERE "SectionSubjectId"=$1 AND "IsActive"=1 AND ($7::int IS NULL OR "TeacherId"=$7) RETURNING *',[x.sectionSubjectId,x.title,x.examDate,x.questionCount,x.marksPerCorrect,req.user.userId,teacher(req)]);
  if(!rows.length)throw new HttpError(400,'Active subject assignment not found.');
  res.status(201).json({data:rows[0]});
 });
 router.get('/:id/key',async(req,res)=>{
  const id=positiveId(req.params.id,'exam');
- const {rows}=await getPgPool().query('SELECT e."QuestionCount", k.* FROM "OmrExams" e LEFT JOIN "OmrAnswerKeys" k USING ("ExamId") WHERE e."ExamId"=$1',[id]);
+ const {rows}=await getPgPool().query('SELECT e."QuestionCount", k.* FROM "OmrExams" e JOIN "SectionSubjects" a USING ("SectionSubjectId") LEFT JOIN "OmrAnswerKeys" k USING ("ExamId") WHERE e."ExamId"=$1 AND ($2::int IS NULL OR a."TeacherId"=$2 AND a."IsActive"=1)',[id,teacher(req)]);
  if(!rows.length)throw new HttpError(404,'Exam not found.');
  res.json({data:rows[0]});
 });
 router.put('/:id/key',async(req,res)=>{
  const id=positiveId(req.params.id,'exam');
  const data=await withPgTransaction(async c=>{
- const {rows:[exam]}=await c.query('SELECT * FROM "OmrExams" WHERE "ExamId"=$1 FOR UPDATE',[id]);
+ const {rows:[exam]}=await c.query('SELECT e.* FROM "OmrExams" e JOIN "SectionSubjects" a USING ("SectionSubjectId") WHERE e."ExamId"=$1 AND ($2::int IS NULL OR a."TeacherId"=$2 AND a."IsActive"=1) FOR UPDATE OF e,a',[id,teacher(req)]);
  if(!exam)throw new HttpError(404,'Exam not found.');
  const key=parseKey(req.body?.answers,exam.QuestionCount);
  const {rows:[saved]}=await c.query('INSERT INTO "OmrAnswerKeys" ("ExamId","Answers","UpdatedBy") VALUES ($1,$2,$3) ON CONFLICT ("ExamId") DO UPDATE SET "Answers"=EXCLUDED."Answers","UpdatedBy"=EXCLUDED."UpdatedBy","UpdatedAt"=now(),"Revision"="OmrAnswerKeys"."Revision"+1 WHERE "OmrAnswerKeys"."LockedAt" IS NULL RETURNING *',[id,key,req.user.userId]);
@@ -39,7 +45,7 @@ router.post('/:id/key/lock',async(req,res)=>{
  const id=positiveId(req.params.id,'exam');
  const revision=req.body?.revision;
  if(!Number.isInteger(revision)||revision<1)throw new HttpError(400,'Confirm the reviewed key revision.');
- const {rows:[data]}=await getPgPool().query('UPDATE "OmrAnswerKeys" SET "LockedAt"=now(),"UpdatedBy"=$3,"UpdatedAt"=now() WHERE "ExamId"=$1 AND "Revision"=$2 AND "LockedAt" IS NULL RETURNING *',[id,revision,req.user.userId]);
+ const {rows:[data]}=await getPgPool().query('UPDATE "OmrAnswerKeys" SET "LockedAt"=now(),"UpdatedBy"=$3,"UpdatedAt"=now() WHERE "ExamId"=$1 AND "Revision"=$2 AND "LockedAt" IS NULL AND EXISTS (SELECT 1 FROM "OmrExams" e JOIN "SectionSubjects" a USING ("SectionSubjectId") WHERE e."ExamId"=$1 AND ($4::int IS NULL OR a."TeacherId"=$4 AND a."IsActive"=1)) RETURNING *',[id,revision,req.user.userId,teacher(req)]);
  if(!data)throw new HttpError(409,'Key missing, changed or already locked. Reload and review.');
  res.json({data});
 });
