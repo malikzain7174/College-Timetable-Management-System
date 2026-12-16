@@ -90,7 +90,7 @@ export default function OmrBatch({exam,disabled,tab,onTab}){
        after=data.next;
       }while(!existing&&after);
       if(!existing)throw e;
-      if(!window.confirm("This exact scan already has a saved result. Recheck and replace its draft review using the updated recognition rules?"))throw Error("Recheck cancelled. Existing result preserved.");
+      if(!window.confirm("This exact scan already has a saved result. Recheck and replace its draft review using the updated recognition rules?"))throw Error("Recheck cancelled. Existing result preserved.",{cause:e});
       sheetId=existing.SheetId;recheck=true;
      }
      if(!recheck)patch(r.id,{sheetId,registration});

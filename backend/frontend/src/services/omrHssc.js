@@ -111,8 +111,8 @@ export function analyzeHssc(image,template){
    const matched=match>=.88&&b.fill<=.25&&b.coverage<=.23&&b.core<=.82&&b.edge<=.30;
    const likePrint=(modest||matched)&&b.imbalance<=.35&&b.bright<.065&&b.blue<.025;
    const kind=dense?"solid":!invalidReason&&b.kind==="uncertain"&&b.background>=100&&likePrint?"blank":b.kind;
-   const {patch,bright,blue,blueStrong,faint,...metrics}=b;
-   return {metrics:{...metrics,kind,hint:kind!=="uncertain"?null:metrics.hint},invalidReason};
+   const {fill,core,edge,coverage,imbalance,background}=b;
+   return {metrics:{fill,core,edge,coverage,imbalance,background,kind,hint:kind!=="uncertain"?null:b.hint},invalidReason};
   });
   const clean=classified.map(b=>b.metrics),invalidReason=classified.find(b=>b.invalidReason)?.invalidReason??null;
   const solid=clean.flatMap((b,i)=>b.kind==="solid"?[i]:[]);
