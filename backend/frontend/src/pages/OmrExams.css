@@ -81,3 +81,17 @@
 .omr-workspace .omr-association select{width:100%;max-width:100%;text-overflow:ellipsis}
 .omr-workspace .omr-stat span{overflow-wrap:anywhere}
 @media(max-width:560px){.omr-workspace .omr-fields,.omr-workspace .omr-create-form{grid-template-columns:minmax(0,1fr)}.omr-workspace .omr-field input[type=date]{min-width:0;max-width:100%;width:100%}.omr-workspace .omr-header>div{min-width:0;max-width:100%}}
+
+/* On phones, show exam records as compact cards rather than wide table rows.
+   This retains every record field and action without horizontal scrolling. */
+@media(max-width:700px){
+ .omr-workspace .omr-exam-table,.omr-exam-table tbody{display:block;min-width:0!important;width:100%!important;max-width:100%!important}
+ .omr-exam-table thead{display:none}
+ .omr-workspace .omr-exam-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding:13px;border-bottom:1px solid var(--omr-line)}
+ .omr-workspace .omr-exam-table td{display:block;border:0!important;padding:0!important;min-width:0;overflow-wrap:anywhere}
+ .omr-workspace .omr-exam-table td:first-child,.omr-workspace .omr-exam-table td:last-child{grid-column:1/-1}
+ .omr-exam-table td:last-child button{width:100%}
+ .omr-workspace .omr-table-wrap{overflow:visible}
+ .omr-workspace .omr-status{white-space:normal}
+ .omr-workspace{position:relative;contain:inline-size}
+}
