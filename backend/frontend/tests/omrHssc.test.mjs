@@ -28,3 +28,26 @@ test("explicit roll filename convention preserves leading zeros and ignores arbi
  assert.equal(rollFromFileName("IMG_1234567.jpg"),"");
  assert.equal(rollFromFileName("roll-0012345.png"),"0012345");
 });
+
+function invalidFixture(){
+ const image=fixture();
+ for(let i=0;i<image.data.length;i+=4)if(image.data[i]===255){image.data[i]=185;image.data[i+1]=185;image.data[i+2]=185;}
+ const t=hsscReference(image.width,image.height);
+ // Three different locations and letters, unrelated to the real student scan.
+ for(const [q,j,type] of [[2,0,"hollow"],[16,3,"correction"],[63,1,"partial"]]){
+  const b=t.questions[q][j],r=b.r*image.width,cx=b.x*image.width,cy=b.y*image.height;
+  for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){
+   const dx=(x-cx)/r,dy=(y-cy)/r,d=Math.hypot(dx,dy);let color=null;
+   if(type==="hollow"&&d>=.38&&d<=.73)color=[25,25,25];
+   if(type==="correction"&&d<=.7)color=[245,245,245];
+   if(type==="partial"&&d<=.5&&dx>.05)color=[20,35,125];
+   if(color){const p=(y*image.width+x)*4;image.data.set(color,p);}
+  }
+ }
+ return image;
+}
+test("detect hollow, correction fluid and additional partial blue ink without awarding the filled answer",()=>{
+ const image=invalidFixture(),obs=analyzeHssc(image,detectHsscLayout(image).template);
+ assert.deepEqual(obs.flatMap((o,i)=>o.invalidReason?[[i,o.invalidReason]]:[]),[[2,"hollow"],[16,"correction"],[63,"partial"]]);
+ assert.equal(obs.filter(o=>o.kind==="solid").length,77);
+});

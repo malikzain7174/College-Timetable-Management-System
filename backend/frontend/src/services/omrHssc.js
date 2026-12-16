@@ -46,27 +46,79 @@ export function detectHsscLayout(image){
  const template=makeTemplate(questions,w,h,80);
  return {template,confident:true,mode:"hssc-standard",rollRegion:{...HSSC_ROLL_REGION,x:HSSC_ROLL_REGION.x+global.dx/w,y:HSSC_ROLL_REGION.y+global.dy/h},supported};
 }
-// Standard form has printed option letters. Only near-empty neutral glyphs
-// are treated as blank; coloured, dark, irregular or faint marks remain pending.
+// Estimate each printed A-D glyph from low-ink examples on this sheet.
+// This avoids interpreting the printed A and B strokes as crossed answers.
+const GLYPH_SIZE=21;
+function glyphPatch(image,b,background){
+ const {width:w,height:h,data}=image,r=b.r*Math.min(w,h),grid=[];
+ for(let y=0;y<GLYPH_SIZE;y++)for(let x=0;x<GLYPH_SIZE;x++){
+  const dx=(x-10)*.09,dy=(y-10)*.09;
+  const px=Math.round(b.x*w+dx*r),py=Math.round(b.y*h+dy*r),i=(py*w+px)*4;
+  const v=.299*data[i]+.587*data[i+1]+.114*data[i+2];
+  grid.push(Math.max(0,Math.min(1,(background-v)/70)));
+ }
+ return grid;
+}
+function glyphMatch(p,g){
+ if(!g)return 0;let best=0;
+ for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+  let dot=0,aa=0,bb=0;
+  for(let y=2;y<19;y++)for(let x=2;x<19;x++){
+   if(Math.hypot(x-10,y-10)>8)continue;
+   const a=p[y*21+x],b=g[(y+dy)*21+x+dx];dot+=a*b;aa+=a*a;bb+=b*b;
+  }
+  best=Math.max(best,dot/Math.sqrt(aa*bb||1));
+ }
+ return best;
+}
 export function analyzeHssc(image,template){
  const d=template.questions.map(q=>q.map(b=>{
-  const a=inspectBubble(image,b);const r=b.r*Math.min(image.width,image.height);let bright=0,n=0;
+  const a=inspectBubble(image,b),r=b.r*Math.min(image.width,image.height);let bright=0,blue=0,blueStrong=0,n=0;
   for(let y=Math.round(b.y*image.height-r);y<=b.y*image.height+r;y++)for(let x=Math.round(b.x*image.width-r);x<=b.x*image.width+r;x++){
    if(Math.hypot(x-b.x*image.width,y-b.y*image.height)>r*.8)continue;
-   const p=(y*image.width+x)*4,v=.299*image.data[p]+.587*image.data[p+1]+.114*image.data[p+2];if(v>a.background+21)bright++;n++;
+   const p=(y*image.width+x)*4,v=.299*image.data[p]+.587*image.data[p+1]+.114*image.data[p+2];
+   const chroma=Math.min(image.data[p+2]-image.data[p],image.data[p+2]-image.data[p+1]);
+   if(v>a.background+Math.max(12,a.background*.10))bright++;
+   if(chroma>=12&&v<a.background-8)blue++;
+   if(chroma>=20&&v<a.background-12)blueStrong++;
+   n++;
   }
-  return {...a,bright:bright/Math.max(1,n)};
+  return {...a,bright:bright/Math.max(1,n),blue:blue/Math.max(1,n),blueStrong:blueStrong/Math.max(1,n),patch:glyphPatch(image,b,a.background)};
  }));
+ const glyphs=Array.from({length:4},(_,j)=>{
+  const examples=d.map(q=>q[j]).filter(b=>b.kind!=="solid"&&b.fill<.22&&b.coverage<.20&&b.imbalance<.30&&b.blue<.02&&b.bright<.035&&b.hint!=="possible_cross");
+  if(examples.length<12)return null;
+  return Array.from({length:GLYPH_SIZE*GLYPH_SIZE},(_,i)=>{
+   const values=examples.map(b=>b.patch[i]).sort((a,b)=>a-b);return values[Math.floor(values.length/2)];
+  });
+ });
  return d.map(bubbles=>{
-  const clean=bubbles.map(b=>{
-   if(b.kind==="uncertain"&&b.background>=100&&b.fill<=.21&&b.coverage<=.20&&b.core<=.75&&b.edge<=.26&&b.imbalance<=.35&&b.bright<.065&&["thin_or_irregular","faint_or_erased"].includes(b.hint))return {...b,kind:"blank",hint:null};
-   return b;
-  }).map(b=>{const c={...b};delete c.faint;delete c.bright;return c;});
+  const classified=bubbles.map((b,j)=>{
+   const match=glyphMatch(b.patch,glyphs[j]);
+   // Correction fluid leaves a bright patch and destroys the normal glyph.
+   // A dense annular mark with an empty center is not a fully shaded answer.
+   // Weak blue ink on an asymmetric stroke is a real extra mark, not print.
+   const dense=b.background>=100&&b.fill>=.88&&b.core>=.88&&b.coverage>=.80&&b.blue>=.84&&b.imbalance<.22&&b.bright<.035;
+   let invalidReason=null;
+   if(b.kind!=="solid"&&!dense&&b.background>=100){
+    if(b.fill>=.32&&b.coverage>=.28&&b.core<=.25&&match<.82)invalidReason="hollow";
+    else if(b.bright>=.065&&match<.80)invalidReason="correction";
+    else if(((b.blue>=.085&&b.blueStrong>=.025&&b.coverage>=.12&&b.imbalance>=.35)||(b.blue>=.075&&b.blueStrong>=.055&&b.coverage>=.05))&&match<.85)invalidReason="partial";
+    else if(b.hint==="possible_cross"&&b.coverage>=.28&&b.imbalance>=.25&&match<.80)invalidReason="cross";
+    else if(["partial_blue_or_correction","partial_or_asymmetric","irregular_dense"].includes(b.hint)&&b.coverage>=.34&&match<.80)invalidReason="partial";
+   }
+   const modest=b.fill<=.21&&b.coverage<=.20&&b.core<=.75&&b.edge<=.26&&["thin_or_irregular","faint_or_erased"].includes(b.hint);
+   const matched=match>=.88&&b.fill<=.25&&b.coverage<=.23&&b.core<=.82&&b.edge<=.30;
+   const likePrint=(modest||matched)&&b.imbalance<=.35&&b.bright<.065&&b.blue<.025;
+   const kind=dense?"solid":!invalidReason&&b.kind==="uncertain"&&b.background>=100&&likePrint?"blank":b.kind;
+   const {patch,bright,blue,blueStrong,faint,...metrics}=b;
+   return {metrics:{...metrics,kind,hint:kind!=="uncertain"?null:metrics.hint},invalidReason};
+  });
+  const clean=classified.map(b=>b.metrics),invalidReason=classified.find(b=>b.invalidReason)?.invalidReason??null;
   const solid=clean.flatMap((b,i)=>b.kind==="solid"?[i]:[]);
-  const kind=clean.some(b=>b.kind==="uncertain")?"uncertain":solid.length>1?"multiple":solid.length===1?"solid":"blank";
-  return {kind,option:kind==="solid"?"ABCD"[solid[0]]:null,bubbles:clean,verified:false};
+  const kind=invalidReason?"uncertain":clean.some(b=>b.kind==="uncertain")?"uncertain":solid.length>1?"multiple":solid.length===1?"solid":"blank";
+  return {kind,option:kind==="solid"?"ABCD"[solid[0]]:null,bubbles:clean,invalidReason,verified:false};
  });
 }
-
 // Explicit OMR/roll filenames are accepted as a supplied identifier, not OCR.
 export function rollFromFileName(name){const m=String(name).match(/^(?:OMR|ROLL(?:NO)?)[_ -]?(\d{7})(?=[_. -]|$)/i);return m?m[1]:"";}

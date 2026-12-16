@@ -76,21 +76,40 @@ export default function OmrBatch({exam,disabled,tab,onTab}){
     const observations=processed.observations.map(o=>({kind:reliable?o.kind:"uncertain",option:reliable&&o.kind==="solid"?o.option:null,diagnostics:o.bubbles.map(b=>({...b,fill:Number(b.fill.toFixed(4)),core:Number(b.core.toFixed(4)),edge:Number(b.edge.toFixed(4)),coverage:Number(b.coverage.toFixed(4)),imbalance:Number(b.imbalance.toFixed(4)),background:Number(b.background.toFixed(2))}))}));
     const hash=await crypto.subtle.digest("SHA-256",await r.file.arrayBuffer());
     const fileHash=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-    let sheetId=r.sheetId;
+    let sheetId=r.sheetId,recheck=false;
     if(!sheetId){
-     const {data}=await api.post(apiUrl(base),{rollNumber,fileName:r.file.name,fileHash,batchId:batch,observations});
-     sheetId=data.data.SheetId;patch(r.id,{sheetId,registration});
+     try{
+      const {data}=await api.post(apiUrl(base),{rollNumber,fileName:r.file.name,fileHash,batchId:batch,observations});
+      sheetId=data.data.SheetId;
+     }catch(e){
+      if(!automatic||e.response?.status!==409||!reliable)throw e;
+      let after=0,existing;
+      do{
+       const {data}=await api.get(apiUrl(base),{params:{after}});
+       existing=data.data.find(s=>s.RollNumber===rollNumber&&s.FileHash===fileHash);
+       after=data.next;
+      }while(!existing&&after);
+      if(!existing)throw e;
+      if(!window.confirm("This exact scan already has a saved result. Recheck and replace its draft review using the updated recognition rules?"))throw Error("Recheck cancelled. Existing result preserved.");
+      sheetId=existing.SheetId;recheck=true;
+     }
+     if(!recheck)patch(r.id,{sheetId,registration});
     }
     if(automatic){
      const {data:record}=await api.get(apiUrl(base+"/"+sheetId));
      const detail=record.data;
-     const decisions=observations.map(o=>({kind:o.kind,option:o.kind==="solid"?o.option:null}));
-     if(Number(detail.ReviewRevision??0)===0){
+     const decisions=observations.map((o,i)=>{
+      const invalid=reliable?processed.observations[i].invalidReason:null;
+      return {kind:invalid||o.kind,option:!invalid&&o.kind==="solid"?o.option:null};
+     });
+     if(recheck&&(detail.FileHash!==fileHash||detail.RollNumber!==rollNumber))throw Error("Saved sheet identity changed. Reupload to retry.");
+     if(Number(detail.ReviewRevision??0)===0||recheck){
       const {data:checked}=await api.put(apiUrl(base+"/"+sheetId+"/review"),{revision:Number(detail.ReviewRevision??0),decisions});
-      patch(r.id,{result:checked.data.result});
+      patch(r.id,{result:checked.data.result,sheetId,registration});
      }else patch(r.id,{result:detail.result});
     }
-    if(r.file.size<=3145728){
+    if(recheck){patch(r.id,{status:"saved",error:"Rechecked existing sheet; previous review retained in audit history."});}
+    else if(r.file.size<=3145728){
      try{await api.put(apiUrl(base+"/"+sheetId+"/evidence"),{image:await readBase64(r.file),mimeType:r.file.type,template:aligned});}
      catch(e){patch(r.id,{status:"failed",error:"Record saved; evidence upload failed: "+err(e)});continue;}
      patch(r.id,{status:"saved",error:reliable?"":"Alignment not confidently detected. Inspect every answer manually or use a better aligned scan."});

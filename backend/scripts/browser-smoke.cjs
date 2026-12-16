@@ -158,8 +158,26 @@ async function main(){
  const standard=hsscReference(1532,2048);
  const standardPng=await page.evaluate(t=>{
   const canvas=document.createElement("canvas");canvas.width=1532;canvas.height=2048;
-  const ctx=canvas.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,1532,2048);
-  t.questions.forEach((q,i)=>q.forEach((b,j)=>{ctx.beginPath();ctx.arc(b.x*1532,b.y*2048,b.r*1532,0,Math.PI*2);ctx.strokeStyle="black";ctx.lineWidth=2;ctx.stroke();if(j===i%4){ctx.fillStyle="black";ctx.fill();}}));
+  const ctx=canvas.getContext("2d"),width=1532,height=2048,image=ctx.createImageData(width,height);
+  image.data.fill(185);for(let i=3;i<image.data.length;i+=4)image.data[i]=255;
+  t.questions.forEach((q,i)=>q.forEach((b,j)=>{
+   const x=b.x*width,y=b.y*height,r=b.r*width;
+   for(let yy=Math.floor(y-r-2);yy<=y+r+2;yy++)for(let xx=Math.floor(x-r-2);xx<=x+r+2;xx++){
+    const d=Math.hypot(xx-x,yy-y)/r;
+    if((j===i%4&&d<=1)||Math.abs(d-1)<.09)image.data.set([0,0,0],(yy*width+xx)*4);
+   }
+  }));
+  for(const [q,j,type] of [[2,0,"hollow"],[16,3,"correction"],[63,1,"partial"]]){
+   const b=t.questions[q][j],r=b.r*width,cx=b.x*width,cy=b.y*height;
+   for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){
+    const dx=(x-cx)/r,dy=(y-cy)/r,d=Math.hypot(dx,dy);let color=null;
+    if(type==="hollow"&&d>=.38&&d<=.73)color=[25,25,25];
+    if(type==="correction"&&d<=.7)color=[245,245,245];
+    if(type==="partial"&&d<=.5&&dx>.05)color=[20,35,125];
+    if(color)image.data.set(color,(y*width+x)*4);
+   }
+  }
+  ctx.putImageData(image,0,0);
   return canvas.toDataURL("image/png").split(",")[1];
  },standard);
  await page.getByLabel("Student images, ZIP or PDF",{exact:true}).setInputFiles({name:"OMR_0000001.png",mimeType:"image/png",buffer:Buffer.from(standardPng,"base64")});
@@ -168,9 +186,17 @@ async function main(){
  assert.equal(await page.getByLabel("Roll number for OMR_0000001.png").isVisible(),false);
  await check.click();
  await page.getByText("1 / 1 records saved",{exact:true}).waitFor({timeout:90000});
- await page.getByRole("cell",{name:"80 / 80",exact:true}).waitFor();
+ await page.getByRole("cell",{name:"77 / 80",exact:true}).waitFor();
+ const graded=page.getByRole("row").filter({has:page.getByRole("cell",{name:"OMR_0000001.png",exact:true})});
+ assert.equal(await graded.getByRole("cell",{name:"3",exact:true}).count(),1);
+ await page.getByRole("button",{name:"Start new batch",exact:true}).click();
+ await page.getByLabel("Student images, ZIP or PDF",{exact:true}).setInputFiles({name:"OMR_0000001.png",mimeType:"image/png",buffer:Buffer.from(standardPng,"base64")});
+ page.once("dialog",dialog=>dialog.accept());
+ await check.click();
+ await page.getByText("1 / 1 records saved",{exact:true}).waitFor({timeout:90000});
+ await page.getByRole("cell",{name:"77 / 80",exact:true}).waitFor();
  await page.getByRole("button",{name:"View results",exact:true}).click();
- await page.getByRole("cell",{name:"80 / 80",exact:true}).waitFor();
+ await page.getByRole("cell",{name:"77 / 80",exact:true}).waitFor();
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await page.goto(base+"/subjects");
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
