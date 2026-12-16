@@ -135,3 +135,34 @@
 .omr-answer-uncertain{border-color:#f0d6a9;background:#fff8e9}
 .omr-answer-uncertain strong{color:#94620b}
 @media(max-width:560px){.omr-import-heading,.omr-scan-layout{flex-direction:column;align-items:stretch}.omr-import-local{align-self:flex-start}.omr-template-controls>.omr-field{flex-basis:100%}.omr-uploaded-file .omr-button,.omr-scan-workflow .omr-actions .omr-button{width:100%}.omr-key-import .omr-calibration{padding:10px}.omr-scan-preview{max-height:420px}}
+
+/* Independent, responsive workflow views */
+.omr-workflow-tabs{display:flex;gap:5px;flex-wrap:wrap;background:white;border:1px solid var(--omr-line);padding:7px;border-radius:12px}
+.omr-workflow-tabs button{flex:1 1 120px;min-height:44px;border:1px solid transparent;background:transparent;color:#52647c;font:inherit;font-size:13px;font-weight:650;border-radius:8px;cursor:pointer;padding:10px}
+.omr-workflow-tabs button[aria-current=page]{background:#e8efff;color:#194bb6;border-color:#c9d9fa}
+.omr-tab-panel[hidden]{display:none!important}
+.omr-tab-panel{min-width:0;max-width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.omr-active-exam{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 18px;background:#fff;border:1px solid var(--omr-line);border-radius:11px}
+.omr-active-exam strong,.omr-active-exam small{display:block}.omr-active-exam small{margin-top:4px;color:var(--omr-muted)}
+.omr-student .omr-card-heading{margin:0}.omr-step{display:grid;gap:12px;min-width:0;border:1px solid var(--omr-line);border-radius:12px;padding:clamp(12px,2vw,20px);background:#fff}
+.omr-step h3{margin:0;font-size:16px}.omr-step p,.omr-student>p{margin:0;font-size:13px;line-height:1.6;color:var(--omr-muted)}
+.omr-step .omr-list-header{align-items:center;margin:0}.omr-step .omr-status{justify-self:start}
+.omr-advanced{min-width:0;max-width:100%;background:#f6f8fc;border:1px solid var(--omr-line);border-radius:9px;padding:12px;font-size:13px}
+.omr-advanced summary,.omr-student .omr-calibration summary,.omr-report-details summary{cursor:pointer;font-weight:650;color:#29466f}
+.omr-advanced[open]>summary{margin-bottom:14px}.omr-reference-name{font-weight:650;overflow-wrap:anywhere}
+.omr-student .omr-calibration{min-width:0;padding:12px;border:1px solid var(--omr-line);border-radius:10px;margin:0!important}
+.omr-student :is(canvas,img){max-width:100%;height:auto}.omr-student .omr-calibration label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:13px}
+.omr-student :is(input:not([type=checkbox]):not([type=radio]),select,textarea){max-width:100%;padding:9px;border:1px solid #cbd8e9;border-radius:8px}
+.omr-student input[type=checkbox]{width:16px;height:16px;accent-color:var(--omr-blue);flex:none}
+.omr-student .omr-check{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:12px;margin:7px 0 0}
+.omr-student .omr-actions{margin:0}.omr-data-table{overflow-x:auto;position:relative;max-width:100%;min-width:0;border:1px solid var(--omr-line);border-radius:10px}
+.omr-workspace .omr-data-table table{width:100%;min-width:580px;border-collapse:collapse;background:#fff;margin:0;font-size:13px}
+.omr-workspace .omr-data-table th{background:#f1f5fb;color:#53647a;font-size:12px;text-align:left;padding:11px;white-space:nowrap}
+.omr-workspace .omr-data-table td{padding:12px 11px;border-top:1px solid #e8eef5;vertical-align:top;text-align:left;overflow-wrap:anywhere}
+.omr-data-table td small{display:block;margin:6px 0;color:var(--omr-muted)}.omr-data-table td p{margin:6px 0}
+.omr-data-table td input:not([type=checkbox]){width:135px}.omr-data-table td button{margin:0 3px 5px 0}
+.omr-process{background:#f6f9ff}.omr-process progress{width:100%;height:9px;accent-color:var(--omr-blue)}
+.omr-report-details{border:1px solid var(--omr-line);padding:12px;border-radius:9px;margin:12px 0;min-width:0}
+.omr-result-card{display:grid;grid-template-columns:minmax(0,1fr);gap:13px}.omr-result-card h2,.omr-result-card p{margin:0}.omr-result-card>button{justify-self:start}
+.omr-result-card .omr-report-details p{margin:10px 0}
+@media(max-width:560px){.omr-workflow-tabs button{flex:1 1 93px;font-size:12px;padding:8px}.omr-step{padding:12px}.omr-student .omr-actions>button{width:100%}}

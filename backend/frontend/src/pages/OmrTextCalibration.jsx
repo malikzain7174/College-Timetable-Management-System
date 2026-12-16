@@ -1,8 +1,8 @@
 import {useState,useEffect,useRef} from "react";
 import {decodeImage} from "../services/omrRecognition";
 import {supportsPrintedRoll,recognizePrintedRoll} from "../services/omrTextRoll";
-export default function OmrTextCalibration({disabled,onApply,serverRecognize,mode="printed"}){
- const [image,setImage]=useState(null),[points,setPoints]=useState([]),[digits,setDigits]=useState(7),[error,setError]=useState(""),[busy,setBusy]=useState(false),[preview,setPreview]=useState("");
+export default function OmrTextCalibration({disabled,onApply,serverRecognize,mode="printed",sourceImage=null}){
+ const [image,setImage]=useState(sourceImage),[points,setPoints]=useState([]),[digits,setDigits]=useState(7),[error,setError]=useState(""),[busy,setBusy]=useState(false),[preview,setPreview]=useState("");
  const canvas=useRef(null);
  const region=points.length===2?{x:Math.min(points[0].x,points[1].x),y:Math.min(points[0].y,points[1].y),w:Math.abs(points[0].x-points[1].x),h:Math.abs(points[0].y-points[1].y)}:null;
  useEffect(()=>{if(!image||!canvas.current)return;const c=canvas.current;c.width=image.width;c.height=image.height;const ctx=c.getContext("2d");ctx.putImageData(image,0,0);ctx.strokeStyle="#16803d";ctx.lineWidth=Math.max(2,c.width/500);if(points.length===2){const [a,b]=points;ctx.strokeRect(Math.min(a.x,b.x)*c.width,Math.min(a.y,b.y)*c.height,Math.abs(a.x-b.x)*c.width,Math.abs(a.y-b.y)*c.height);}else if(points.length===1){ctx.strokeRect(points[0].x*c.width-5,points[0].y*c.height-5,10,10);}},[image,points]);

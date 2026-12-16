@@ -43,8 +43,8 @@ export async function expandSheetFiles(files,renderPdf){
  for(const file of files){
   const ext=extension(file.name);
   if(ext==="pdf"&&!renderPdf)throw Error("PDF rendering is not configured. Export pages to images first.");
-  const items=ext==="pdf"?await renderPdf(file,250-out.length,250*MB-total):ext==="zip"?await extractZip(file,250-out.length):[file];
-  for(const item of items){if(!Object.values(types).includes(item.type)||item.size>20*MB||out.length>=250||(total+=item.size)>250*MB)throw Error("Select supported images, up to 250 sheets and 250 MB expanded per batch.");out.push(item);}
+  const items=ext==="pdf"?await renderPdf(file,250-out.length,250*MB-total):ext==="zip"?await extractZip(file,250-out.length):[types[ext]&&(!file.type||file.type==="application/octet-stream"||file.type==="image/jpg")?new File([file],file.name,{type:types[ext],lastModified:file.lastModified}):file];
+  for(const item of items){if(!Object.values(types).includes(item.type)||!item.size||item.size>20*MB||out.length>=250||(total+=item.size)>250*MB)throw Error("Select supported images, up to 250 sheets and 250 MB expanded per batch.");out.push(item);}
  }
  return out;
 }

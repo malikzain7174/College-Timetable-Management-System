@@ -28,3 +28,9 @@ test("mixed images and ZIP expand into one batch",async()=>{
  const result=await expandSheetFiles([new File(["x"],"002.jpg",{type:"image/jpeg"}),zip("001.png",[1])]);
  assert.deepEqual(result.map(f=>f.name),["002.jpg","001.png"]);
 });
+
+test("normalize generic MIME for supported student photo extensions",async()=>{
+ const [file]=await expandSheetFiles([new File(["scan"],"0001.WEBP",{type:"application/octet-stream"})]);
+ assert.equal(file.type,"image/webp");assert.equal(file.name,"0001.WEBP");assert.equal(await file.text(),"scan");
+ await assert.rejects(expandSheetFiles([new File(["scan"],"bad.exe",{type:"application/octet-stream"})]));
+});
