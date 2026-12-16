@@ -2,7 +2,7 @@ import {useState} from "react";
 import OmrEvidence from "./OmrEvidence";
 import {api,apiUrl} from "../config/api";
 const labels={uncertain:"Pending / unclear",blank:"Unattempted",partial:"Partial fill",tick:"Tick mark",cross:"Cross mark",hollow:"Hollow bubble",multiple:"Multiple answers",correction:"Whitener / overwrite",erasure:"Erasure"};
-const hints={possible_cross:"Possible crossed strokes",faint_or_erased:"Faint ink / possible erasure",low_contrast:"Low contrast",hollow_or_edge:"Possible hollow or edge marking",partial_or_asymmetric:"Possible partial / uneven fill",irregular_dense:"Possible irregular dense marking",thin_or_irregular:"Possible thin stroke or irregular marking"};
+const hints={partial_blue_or_correction:"Partial blue ink / possible correction",possible_cross:"Possible crossed strokes",faint_or_erased:"Faint ink / possible erasure",low_contrast:"Low contrast",hollow_or_edge:"Possible hollow or edge marking",partial_or_asymmetric:"Possible partial / uneven fill",irregular_dense:"Possible irregular dense marking",thin_or_irregular:"Possible thin stroke or irregular marking"};
 const suspicious=o=>o.kind==="uncertain"||o.kind==="multiple";
 const encode=o=>o.kind==="solid"?o.option:o.kind;
 const decode=v=>["A","B","C","D"].includes(v)?{kind:"solid",option:v}:{kind:v,option:null};
