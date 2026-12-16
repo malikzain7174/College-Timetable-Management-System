@@ -178,6 +178,10 @@ async function main(){
  for(const route of routes){
    await page.goto(base+route);await page.locator(".main-content h1").waitFor();await page.waitForLoadState("networkidle");
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
+   if(overflow){
+     const details=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("body *")].map(el=>({tag:el.tagName,className:typeof el.className==="string"?el.className:"",rect:el.getBoundingClientRect()})).filter(x=>x.rect.width>0&&x.rect.right>innerWidth+2).sort((a,b)=>b.rect.right-a.rect.right).slice(0,12).map(x=>({tag:x.tag,className:x.className,right:Math.round(x.rect.right),width:Math.round(x.rect.width)}))})); 
+     console.error("Mobile overflow diagnostics",JSON.stringify(details));
+   }
    assert.equal(overflow,false,"Mobile viewport overflow at "+route);
    assert.equal(await page.locator("#workspace-nav").isVisible(),false,"Mobile sidebar should be closed by default.");
  }
