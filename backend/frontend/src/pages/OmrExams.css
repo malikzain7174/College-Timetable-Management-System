@@ -72,3 +72,12 @@
 .omr-workspace .omr-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:920px){.omr-create-form{grid-template-columns:1fr}.omr-mark-summary{display:grid;grid-template-columns:1fr auto;align-items:center}.omr-mark-summary strong{grid-column:1;grid-row:2}.omr-mark-summary p{grid-column:1;margin:0}.omr-mark-summary .omr-button{grid-column:2;grid-row:1/4;min-width:155px}}
 @media(max-width:560px){.omr-workspace{gap:14px}.omr-overview{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.omr-stat{padding:12px 9px;gap:7px}.omr-stat span{font-size:11px}.omr-stat strong{font-size:23px}.omr-fields{grid-template-columns:1fr;gap:13px}.omr-mark-summary{display:flex;align-items:stretch}.omr-mark-summary strong{font-size:33px}.omr-search{width:100%}.omr-list-header{gap:4px;margin-bottom:12px}.omr-card-heading{margin-bottom:12px}.omr-header .omr-button{width:100%}.omr-progress span{min-width:0;font-size:11px;padding:7px 4px}.omr-answer-grid{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}}
+
+/* Constrain every grid track to the actual workspace width, including native
+   date/select controls and scrollable result tables with long option labels. */
+.omr-workspace{grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;overflow-x:clip}
+.omr-workspace>*{min-width:0;max-width:100%}
+.omr-workspace :is(.omr-create-form,.omr-fields,.omr-association,.omr-mark-summary,.omr-table-wrap,.omr-list-header,.omr-search){min-width:0;max-width:100%}
+.omr-workspace .omr-association select{width:100%;max-width:100%;text-overflow:ellipsis}
+.omr-workspace .omr-stat span{overflow-wrap:anywhere}
+@media(max-width:560px){.omr-workspace .omr-fields,.omr-workspace .omr-create-form{grid-template-columns:minmax(0,1fr)}.omr-workspace .omr-field input[type=date]{min-width:0;max-width:100%;width:100%}.omr-workspace .omr-header>div{min-width:0;max-width:100%}}
