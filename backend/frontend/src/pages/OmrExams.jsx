@@ -65,7 +65,7 @@ export default function OmrExams(){
   {selected&&key&&<section className="omr-card omr-key">
    <div className="omr-list-header"><div className="omr-card-heading"><h2>Master key: {selected.Title}</h2><p>Master answer key · {selected.QuestionCount} questions</p></div><span className={"omr-status "+(locked?"omr-status-ready":"omr-status-draft")}>{locked?"Locked":"Draft key"}</span></div>
    <div className="omr-progress"><span className="omr-current-step">Master key</span><span className={locked?"omr-current-step":""}>Student sheets</span><span>Results</span></div>
-   {!locked&&<OmrScanKey key={selected.ExamId} count={selected.QuestionCount} disabled={busy} onTextImport={importText} onImport={value=>{setAnswers(value);setNotice("Scanned candidates copied. Review and correct every answer before saving.");}}/>
+   {!locked&&<OmrScanKey key={selected.ExamId} count={selected.QuestionCount} disabled={busy} onTextImport={importText} onImport={value=>{setAnswers(value);setNotice("Scanned candidates copied. Review and correct every answer before saving.");}}/>}
    <label className="omr-field"><span>Answers</span><textarea rows={4} disabled={busy||locked} value={answers} onChange={e=>setAnswers(e.target.value)} placeholder="Enter your master key here"/></label>
    <div className="omr-key-count"><span>{letters.length} / {selected.QuestionCount} answers</span><span className={valid?"omr-valid":"omr-muted"}>{valid?"Valid answer key":"Check count and allowed letters"}</span></div>
    <div className="omr-answer-grid">{Array.from({length:selected.QuestionCount},(_,i)=><div key={i} className="omr-answer"><small>Q{i+1}</small><strong>{letters[i]||"?"}</strong></div>)}</div>
