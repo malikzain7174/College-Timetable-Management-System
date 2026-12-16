@@ -8,7 +8,7 @@ function parseSheet(body,count){
   if(o.diagnostics!==undefined){
    if(!Array.isArray(o.diagnostics)||o.diagnostics.length!==4)throw new HttpError(400,'Invalid bubble diagnostics.');
    clean.diagnostics=o.diagnostics.map(b=>{
-    if(!b||!['solid','blank','uncertain'].includes(b.kind)||![null,'low_contrast','hollow_or_edge','partial_or_asymmetric','irregular_dense','thin_or_irregular','possible_cross','faint_or_erased'].includes(b.hint)||!['fill','core','edge','coverage','imbalance'].every(k=>Number.isFinite(b[k])&&b[k]>=0&&b[k]<=1)||!Number.isFinite(b.background)||b.background<0||b.background>255)throw new HttpError(400,'Invalid bubble diagnostic metrics.');
+    if(!b||!['solid','blank','uncertain'].includes(b.kind)||![null,'low_contrast','hollow_or_edge','partial_or_asymmetric','irregular_dense','thin_or_irregular','possible_cross','faint_or_erased','partial_blue_or_correction'].includes(b.hint)||!['fill','core','edge','coverage','imbalance'].every(k=>Number.isFinite(b[k])&&b[k]>=0&&b[k]<=1)||!Number.isFinite(b.background)||b.background<0||b.background>255)throw new HttpError(400,'Invalid bubble diagnostic metrics.');
     return {kind:b.kind,hint:b.hint,fill:b.fill,core:b.core,edge:b.edge,coverage:b.coverage,imbalance:b.imbalance,background:b.background};
    });
   }
