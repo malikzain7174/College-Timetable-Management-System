@@ -10,7 +10,7 @@ export default function OmrReview({base,sheet,onSaved,onClose}){
  const [decisions,setDecisions]=useState(()=> (sheet.ReviewedObservations||sheet.Observations).map(o=>o.verified?encode(o):"uncertain"));
  const [revision,setRevision]=useState(sheet.ReviewRevision),[result,setResult]=useState(sheet.result),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [question,setQuestion]=useState(1);
- const [filter,setFilter]=useState("all");
+ const [filter,setFilter]=useState(sheet.ReviewRevision?"pending":"all");
  const pending=decisions.filter(x=>x==="uncertain").length;
  async function save(){
   setBusy(true);setError("");setNotice("");

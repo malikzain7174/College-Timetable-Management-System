@@ -141,6 +141,36 @@ async function main(){
  await page.getByText(/Published internally on/).waitFor();
  assert.equal(await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).count(),0);
  await page.screenshot({path:path.join(out,"omr-exam-desktop.png"),fullPage:true});
+ // Standard HSSC-I workflow: upload one named scan, click once, and see marks.
+ await page.getByRole("button",{name:"Exams",exact:true}).click();
+ const autoTitle="HSSC automatic QA "+Date.now();
+ await page.getByLabel("Exam title").fill(autoTitle);
+ await page.getByLabel("MCQs",{exact:true}).fill("80");
+ await page.getByRole("button",{name:"Create exam",exact:true}).click();
+ await page.getByRole("heading",{name:"Master key: "+autoTitle,exact:true}).waitFor();
+ await page.getByLabel("Answers",{exact:true}).fill("ABCD".repeat(20));
+ await page.getByRole("button",{name:"Save draft",exact:true}).click();
+ await page.getByText("Draft saved. Verify and lock when ready.",{exact:true}).waitFor();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Verify and lock",exact:true}).click();
+ await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).waitFor();
+ const {hsscReference}=await import("../frontend/src/services/omrHssc.js");
+ const standard=hsscReference(1532,2048);
+ const standardPng=await page.evaluate(t=>{
+  const canvas=document.createElement("canvas");canvas.width=1532;canvas.height=2048;
+  const ctx=canvas.getContext("2d");ctx.fillStyle="white";ctx.fillRect(0,0,1532,2048);
+  t.questions.forEach((q,i)=>q.forEach((b,j)=>{ctx.beginPath();ctx.arc(b.x*1532,b.y*2048,b.r*1532,0,Math.PI*2);ctx.strokeStyle="black";ctx.lineWidth=2;ctx.stroke();if(j===i%4){ctx.fillStyle="black";ctx.fill();}}));
+  return canvas.toDataURL("image/png").split(",")[1];
+ },standard);
+ await page.getByLabel("Student images, ZIP or PDF",{exact:true}).setInputFiles({name:"OMR_0000001.png",mimeType:"image/png",buffer:Buffer.from(standardPng,"base64")});
+ const check=page.getByRole("button",{name:"Start Checking",exact:true});
+ await check.waitFor();assert.equal(await check.isEnabled(),true);
+ assert.equal(await page.getByLabel("Roll number for OMR_0000001.png").isVisible(),false);
+ await check.click();
+ await page.getByText("1 / 1 records saved",{exact:true}).waitFor({timeout:90000});
+ await page.getByRole("cell",{name:"80 / 80",exact:true}).waitFor();
+ await page.getByRole("button",{name:"View results",exact:true}).click();
+ await page.getByRole("cell",{name:"80 / 80",exact:true}).waitFor();
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await page.goto(base+"/subjects");
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();

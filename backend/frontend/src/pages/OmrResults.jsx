@@ -1,11 +1,12 @@
-import {useState} from "react";
+import {useState,useEffect} from "react";
 import OmrReports from "./OmrReports";
 import {api,apiUrl} from "../config/api";
-export default function OmrResults({exam,onFreeze}){
+export default function OmrResults({exam,onFreeze,active}){
  const base="/api/omr/exams/"+exam.ExamId+"/results";
  const [data,setData]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[confirmed,setConfirmed]=useState(false);
  async function refresh(){const response=await api.get(apiUrl(base));setData(response.data.data);setConfirmed(false);onFreeze?.(response.data.data.status!=="draft");}
  async function run(action){setBusy(true);setError("");try{if(action==="approve")await api.post(apiUrl(base+"/approve"),{digest:data.digest,confirmedCount:data.snapshot.studentCount});if(action==="publish")await api.post(apiUrl(base+"/publish"),{digest:data.digest});await refresh();}catch(e){setError(e.response?.data?.message||"Unable to load or update results.");}finally{setBusy(false);}}
+ useEffect(()=>{if(!active)return;let live=true;api.get(apiUrl(base)).then(response=>{if(live){setData(response.data.data);setConfirmed(false);onFreeze?.(response.data.data.status!=="draft");}}).catch(e=>{if(live)setError(e.response?.data?.message||"Unable to load results.");});return()=>{live=false;};},[active,base,onFreeze]);
  const s=data?.snapshot;
  return <section className="omr-card omr-result-card"><h2>Examination results</h2><p>Compiled from uploaded student sheets. Verify that the uploaded count matches the actual examination attendance before approval.</p>
  <button type="button" disabled={busy} onClick={()=>run("refresh")}>Compile / refresh results</button>
