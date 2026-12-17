@@ -139,7 +139,7 @@ async function main(){
  await page.getByRole("button",{name:"Details",exact:true}).click();
  await page.getByRole("heading",{name:"Roll number 0001",exact:true}).waitFor();
  await page.getByRole("button",{name:"Open individual report",exact:true}).click();
- assert.equal(await page.getByLabel("Roll number",{exact:true}).locator("option:checked").textContent(),"0001");
+ assert.equal(await page.getByRole("combobox",{name:"Report roll number",exact:true}).locator("option:checked").textContent(),"0001");
  const downloadPromise=page.waitForEvent("download");
  await page.getByRole("button",{name:"Individual student report Excel",exact:true}).click();
  const individualDownload=await downloadPromise;
