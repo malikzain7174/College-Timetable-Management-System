@@ -34,7 +34,11 @@ app.use(cors((req, callback) => {
     }
     callback(null, { origin: origin || false });
 }));
-app.use(express.json({ limit: "1mb" }));
+const defaultJson = express.json({ limit: "1mb" });
+app.use((req,res,next)=>{
+    if(req.method==="PUT" && /^\/api\/omr\/exams\/\d+\/sheets\/\d+\/evidence\/?$/.test(req.path)) return next();
+    return defaultJson(req,res,next);
+});
 
 async function health(req, res) {
     res.set("Cache-Control", "no-store");
@@ -62,6 +66,7 @@ async function health(req, res) {
 
 app.get("/health", health);
 app.use("/api/auth", require("./routes/authRoutes"));
+app.use("/api/omr/exams", requireSession, require("./routes/omrExamRoutes"));
 app.use("/api", requireSession, requireAdmin);
 app.use("/api/teachers", require("./routes/teacherRoutes"));
 app.use("/api/teacher-accounts", require("./routes/teacherAccountRoutes"));
@@ -81,6 +86,7 @@ app.use("/api/timetable-generator", require("./routes/timetableGeneratorRoutes")
 app.use("/api/timetable-audit", require("./routes/timetableAuditRoutes"));
 app.use("/api/timetable-versions", require("./routes/timetableVersionRoutes"));
 app.use("/api/timetable-rules", require("./routes/timetableRuleRoutes"));
+
 app.use("/api", (req, res) => res.status(404).json({ message: "Route not found." }));
 
 const frontend = path.join(__dirname, "frontend", "dist");

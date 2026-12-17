@@ -1,0 +1,19 @@
+FROM node:22-bookworm-slim AS frontend
+WORKDIR /app/backend/frontend
+COPY backend/frontend/package*.json ./
+RUN npm ci
+COPY backend/frontend/ ./
+RUN npm run build
+
+FROM node:22-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr tesseract-ocr-eng ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /app/backend
+COPY backend/package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY backend/ ./
+COPY database/ /app/database/
+COPY --from=frontend /app/backend/frontend/dist ./frontend/dist
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=5000 DB_PROVIDER=postgres OMR_ENABLE_POPPLER=NO OMR_ENABLE_TESSERACT=NO
+USER node
+EXPOSE 5000
+CMD ["node","server.js"]

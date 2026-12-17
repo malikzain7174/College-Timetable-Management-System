@@ -1,0 +1,36 @@
+name: OMR acceptance
+on:
+  pull_request:
+    paths:
+      - 'backend/omr/**'
+      - 'backend/frontend/**'
+      - 'backend/routes/omrExamRoutes.js'
+      - 'database/postgres/*omr*'
+      - 'Dockerfile.omr'
+      - '.github/workflows/omr-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Backend OMR unit tests
+        run: node --test backend/omr/*.test.js
+      - name: Frontend OMR unit tests
+        run: node --test backend/frontend/tests/omr*.test.mjs
+      - name: Install native recognition tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng
+      - name: Native runtime smoke
+        env:
+          OMR_NATIVE_ACCEPTANCE: 'YES'
+        run: node --test backend/omr/nativeAcceptance.test.js
+      - name: Build OMR container
+        run: docker build -f Dockerfile.omr -t timetable-omr-ci .
+      - name: Verify container binaries
+        run: docker run --rm --entrypoint sh timetable-omr-ci -c 'id && pdfinfo -v && pdftoppm -v && tesseract --version && tesseract --list-langs'

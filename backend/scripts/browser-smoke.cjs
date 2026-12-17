@@ -46,7 +46,7 @@ async function main(){
  page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await login(page,base,"ci-browser-admin",password);
  await page.getByRole("heading",{name:"Dashboard",exact:true}).waitFor();
- const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings"];
+ const routes=["/","/sections","/departments","/subjects","/teachers","/rooms","/timeslots","/sectionsubjects","/teaching-groups","/timetable","/conflicts","/timetable-rules","/academic-operations","/teacher-accounts","/workspace-settings","/omr-exams"];
  for(const route of routes){
    await page.goto(base+route);
    await page.locator(".main-content h1").waitFor();
@@ -55,6 +55,229 @@ async function main(){
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    assert.equal(overflow,false,"Desktop viewport overflow at "+route);
  }
+ // Teacher account administration: use fixture accounts in the disposable database.
+ await page.goto(base+"/teacher-accounts");
+ await page.getByRole("heading",{name:"Teacher directory",exact:true}).waitFor();
+ const teacherSearch=page.getByLabel("Search teachers",{exact:true});
+ await teacherSearch.fill("ci-teacher");
+ const accountRow=page.getByRole("row").filter({has:page.getByText("ci-teacher",{exact:true})});
+ await accountRow.getByRole("button",{name:"Reset password",exact:true}).click();
+ const accountDialog=page.getByRole("dialog");
+ await accountDialog.getByRole("button",{name:"Generate password",exact:true}).click();
+ const resetPassword=accountDialog.getByLabel("New password",{exact:true});
+ assert.equal((await resetPassword.inputValue()).length,20);
+ assert.equal(await resetPassword.getAttribute("type"),"text");
+ await accountDialog.getByRole("button",{name:"Hide password",exact:true}).click();
+ assert.equal(await resetPassword.getAttribute("type"),"password");
+ await resetPassword.fill(password);
+ await accountDialog.getByRole("button",{name:"Reset password",exact:true}).click();
+ await page.getByText("Password changed. Existing sessions revoked.",{exact:true}).waitFor();
+ await accountRow.getByRole("button",{name:"Disable",exact:true}).click();
+ await accountDialog.getByRole("button",{name:"Disable login",exact:true}).click();
+ await accountRow.getByRole("button",{name:"Enable",exact:true}).waitFor();
+ await accountRow.getByRole("button",{name:"Enable",exact:true}).click();
+ await accountDialog.getByRole("button",{name:"Enable login",exact:true}).click();
+ await accountRow.getByRole("button",{name:"Disable",exact:true}).waitFor();
+ await page.getByLabel("Login status",{exact:true}).selectOption("missing");
+ await page.getByText("No teachers match your filters.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+ const {rows:[available]}=await getPgPool().query('SELECT t."TeacherId", t."EmployeeCode" FROM "Teachers" t LEFT JOIN "Users" u ON u."TeacherId"=t."TeacherId" AND u."Role"=\'Teacher\' WHERE t."IsActive"=1 AND u."UserId" IS NULL LIMIT 1');
+ if(available){
+  await page.getByRole("button",{name:"＋ Create teacher account",exact:true}).click();
+  await accountDialog.getByLabel("Teacher",{exact:true}).selectOption(String(available.TeacherId));
+  const testUsername="qa-account-"+Date.now();
+  await accountDialog.getByLabel("Username",{exact:true}).fill(testUsername);
+  await accountDialog.getByLabel("Password",{exact:true}).fill(password);
+  await accountDialog.getByRole("button",{name:"Create account",exact:true}).click();
+  await page.getByText("Teacher account created. Share the password securely.",{exact:true}).waitFor();
+  await teacherSearch.fill(testUsername);
+  await page.getByText(testUsername,{exact:true}).waitFor();
+ }
+ await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+ await page.screenshot({path:path.join(out,"teacher-accounts-desktop.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole("heading",{name:"Teacher directory",exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2),false,"Teacher directory mobile overflow");
+ await page.screenshot({path:path.join(out,"teacher-accounts-mobile.png"),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(base+"/omr-exams");
+ await page.getByRole("heading",{name:"Examination & OMR",exact:true}).waitFor();
+ const assignment=page.getByLabel("Class and subject");
+ await assignment.locator("option").nth(1).waitFor({state:"attached"});
+ await assignment.selectOption({index:1});
+ const examTitle="Browser OMR QA "+Date.now();
+ await page.getByLabel("Exam title").fill(examTitle);
+ await page.getByLabel("Exam date").fill("2026-01-01");
+ await page.getByLabel("MCQs",{exact:true}).fill("4");
+ await page.getByRole("button",{name:"Create exam",exact:true}).click();
+ await page.getByRole("heading",{name:"Master key: "+examTitle,exact:true}).waitFor();
+ const template={aspectRatio:1,questions:Array.from({length:4},(_,q)=>Array.from({length:4},(_,a)=>({x:.2+a*.2,y:.2+q*.2,r:.035})))};
+ const png=await page.evaluate(t=>{
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=400;
+  const c=canvas.getContext("2d");c.fillStyle="white";c.fillRect(0,0,400,400);
+  t.questions.forEach((row,q)=>row.forEach((b,a)=>{
+   c.beginPath();c.arc(b.x*400,b.y*400,b.r*400,0,Math.PI*2);c.strokeStyle="black";c.lineWidth=1;c.stroke();
+   if(a===q){c.fillStyle="black";c.fill();}
+  }));
+  return canvas.toDataURL("image/png").split(",")[1];
+ },template);
+ await page.getByLabel("Upload master key file",{exact:true}).setInputFiles({name:"qa-key.txt",mimeType:"text/plain",buffer:Buffer.from("A,B,C,D")});
+ await page.getByText("qa-key.txt",{exact:true}).waitFor();
+ assert.equal(await page.getByLabel("Answers",{exact:true}).inputValue(),"ABCD");
+ await page.getByLabel("Upload master key file",{exact:true}).setInputFiles({name:"qa-key.png",mimeType:"application/octet-stream",buffer:Buffer.from(png,"base64")});
+ await page.getByText("qa-key.png",{exact:true}).waitFor();
+ const keyCanvas=page.getByLabel("Answer key calibration canvas",{exact:true});
+ await keyCanvas.waitFor();
+ await page.getByLabel("Bubble radius (fraction of shorter page edge)",{exact:true}).fill("0.035");
+ const bounds=await keyCanvas.boundingBox();
+ for(const [x,y] of [[.2,.2],[.8,.2],[.2,.8]])await keyCanvas.click({position:{x:Math.round(bounds.width*x),y:Math.round(bounds.height*y)}});
+ await page.getByRole("button",{name:"Add block",exact:true}).click();
+ await page.getByRole("button",{name:"Use mapped layout",exact:true}).click();
+ await page.getByLabel("Uploaded answer key image preview",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Analyze image",exact:true}).click();
+ await page.getByText("4 of 4 single filled candidates · 0 need review",{exact:true}).waitFor();
+ await page.getByLabel("Answers",{exact:true}).fill("");
+ await page.getByRole("button",{name:"Copy to editable answers",exact:true}).click();
+ assert.equal(await page.getByLabel("Answers",{exact:true}).inputValue(),"ABCD");
+
+ await page.getByRole("button",{name:"Save draft",exact:true}).click();
+ await page.getByText("Draft saved. Verify and lock when ready.",{exact:true}).waitFor();
+ page.removeAllListeners("dialog");
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Verify and lock",exact:true}).click();
+ await page.getByText("Answer key locked.",{exact:true}).waitFor();
+ assert.equal(await page.getByLabel("Answers",{exact:true}).isDisabled(),true);
+ await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).waitFor();
+ assert.equal(await page.getByRole("heading",{name:"Create examination",exact:true}).isVisible(),false);
+ await page.getByLabel(/Student images, ZIP or PDF/).setInputFiles({name:"qa-sheet.png",mimeType:"application/octet-stream",buffer:Buffer.from(png,"base64")});
+ await page.getByText("Layout needed",{exact:true}).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Process / retry unsaved sheets",exact:true}).isDisabled(),true);
+ const sheetCanvas=page.getByLabel("Student sheet calibration canvas",{exact:true});
+ await sheetCanvas.waitFor();
+ await page.getByLabel("Bubble radius (fraction of shorter page edge)",{exact:true}).filter({visible:true}).fill("0.035");
+ const sheetBounds=await sheetCanvas.boundingBox();
+ for(const [x,y] of [[.2,.2],[.8,.2],[.2,.8]])await sheetCanvas.click({position:{x:Math.round(sheetBounds.width*x),y:Math.round(sheetBounds.height*y)}});
+ await page.getByRole("button",{name:"Add block",exact:true}).click();
+ await page.getByRole("button",{name:"Use mapped layout",exact:true}).click();
+ await page.getByText("Template ready",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Master key",exact:true}).click();
+ await page.getByRole("button",{name:"Student sheets",exact:true}).click();
+ await page.getByText("1 sheet selected",{exact:true}).waitFor();
+ await page.getByLabel("Roll number for qa-sheet.png").fill("0001");
+ await page.getByLabel("Confirm roll number",{exact:true}).check();
+ await page.getByRole("button",{name:"Process / retry unsaved sheets",exact:true}).click();
+ await page.getByText("1 / 1 records saved",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Continue to review",exact:true}).click();
+ await page.getByRole("button",{name:"Review",exact:true}).click();
+ await page.getByRole("heading",{name:"Review roll number 0001",exact:true}).waitFor();
+ for(let q=1;q<=4;q++)await page.getByLabel("Question "+q+" verified marking",{exact:true}).selectOption("ABCD"[q-1]);
+ await page.getByRole("button",{name:"Save verification",exact:true}).click();
+ await page.getByText("Review saved.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Close review",exact:true}).click();
+ await page.getByRole("button",{name:"Results & reports",exact:true}).click();
+ await page.getByRole("button",{name:"Compile / refresh results",exact:true}).click();
+ await page.getByRole("button",{name:"Student results",exact:true}).click();
+ await page.getByRole("cell",{name:"4 / 4",exact:true}).waitFor();
+ await page.getByLabel("Search roll number").fill("missing");
+ await page.getByText("No matching student results.").waitFor();
+ await page.getByLabel("Search roll number").fill("0001");
+ await page.getByRole("button",{name:"Details",exact:true}).click();
+ await page.getByRole("heading",{name:"Roll number 0001",exact:true}).waitFor();
+ await page.getByRole("button",{name:"Open individual report",exact:true}).click();
+ assert.equal(await page.getByRole("combobox",{name:"Report roll number",exact:true}).locator("option:checked").textContent(),"0001");
+ const downloadPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Individual student report Excel",exact:true}).click();
+ const individualDownload=await downloadPromise;
+ assert.ok(individualDownload.suggestedFilename().endsWith(".xlsx"));
+ await page.getByRole("button",{name:"Analytics",exact:true}).click();
+ await page.getByRole("heading",{name:"Question-wise performance",exact:true}).waitFor();
+ await page.getByRole("button",{name:"Overview",exact:true}).click();
+ await page.getByLabel("I confirm all 1 expected student sheets are included and verified.").check();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Approve results",exact:true}).click();
+ await page.getByRole("button",{name:"Publish results",exact:true}).waitFor();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Publish results",exact:true}).click();
+ await page.getByText(/Published internally on/).waitFor();
+ assert.equal(await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).count(),0);
+ await page.screenshot({path:path.join(out,"omr-exam-desktop.png"),fullPage:true});
+ // Standard HSSC-I workflow: upload one named scan, click once, and see marks.
+ await page.getByRole("button",{name:"Exams",exact:true}).click();
+ const autoTitle="HSSC automatic QA "+Date.now();
+ await page.getByLabel("Exam title").fill(autoTitle);
+ await page.getByLabel("MCQs",{exact:true}).fill("80");
+ await page.getByRole("button",{name:"Create exam",exact:true}).click();
+ await page.getByRole("heading",{name:"Master key: "+autoTitle,exact:true}).waitFor();
+ await page.getByLabel("Answers",{exact:true}).fill("ABCD".repeat(20));
+ await page.getByRole("button",{name:"Save draft",exact:true}).click();
+ await page.getByText("Draft saved. Verify and lock when ready.",{exact:true}).waitFor();
+ page.once("dialog",dialog=>dialog.accept());
+ await page.getByRole("button",{name:"Verify and lock",exact:true}).click();
+ await page.getByRole("heading",{name:"Bulk student OMR sheets",exact:true}).waitFor();
+ const {hsscReference}=await import("../frontend/src/services/omrHssc.js");
+ const standard=hsscReference(1532,2048);
+ const standardPng=await page.evaluate(t=>{
+  const canvas=document.createElement("canvas");canvas.width=1532;canvas.height=2048;
+  const ctx=canvas.getContext("2d"),width=1532,height=2048,image=ctx.createImageData(width,height);
+  image.data.fill(185);for(let i=3;i<image.data.length;i+=4)image.data[i]=255;
+  t.questions.forEach((q,i)=>q.forEach((b,j)=>{
+   const x=b.x*width,y=b.y*height,r=b.r*width;
+   for(let yy=Math.floor(y-r-2);yy<=y+r+2;yy++)for(let xx=Math.floor(x-r-2);xx<=x+r+2;xx++){
+    const d=Math.hypot(xx-x,yy-y)/r;
+    if((j===i%4&&d<=1)||Math.abs(d-1)<.09)image.data.set([0,0,0],(yy*width+xx)*4);
+   }
+  }));
+  for(const [q,j,type] of [[2,0,"hollow"],[16,3,"correction"],[63,1,"partial"]]){
+   const b=t.questions[q][j],r=b.r*width,cx=b.x*width,cy=b.y*height;
+   for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){
+    const dx=(x-cx)/r,dy=(y-cy)/r,d=Math.hypot(dx,dy);let color=null;
+    if(type==="hollow"&&d>=.38&&d<=.73)color=[25,25,25];
+    if(type==="correction"&&d<=.7)color=[245,245,245];
+    if(type==="partial"&&d<=.5&&dx>.05)color=[20,35,125];
+    if(color)image.data.set(color,(y*width+x)*4);
+   }
+  }
+  ctx.putImageData(image,0,0);
+  return canvas.toDataURL("image/png").split(",")[1];
+ },standard);
+ await page.getByLabel("Student images, ZIP or PDF",{exact:true}).setInputFiles({name:"OMR_0000001.png",mimeType:"image/png",buffer:Buffer.from(standardPng,"base64")});
+ const check=page.getByRole("button",{name:"Start Checking",exact:true});
+ await check.waitFor();assert.equal(await check.isEnabled(),true);
+ assert.equal(await page.getByLabel("Roll number for OMR_0000001.png").isVisible(),false);
+ await check.click();
+ await page.getByText("1 / 1 records saved",{exact:true}).waitFor({timeout:90000});
+ await page.getByRole("cell",{name:"77 / 80",exact:true}).waitFor();
+ const graded=page.getByRole("row").filter({has:page.getByRole("cell",{name:"OMR_0000001.png",exact:true})});
+ assert.equal(await graded.getByRole("cell",{name:"3",exact:true}).count(),1);
+ await page.getByRole("button",{name:"Start new batch",exact:true}).click();
+ await page.getByLabel("Student images, ZIP or PDF",{exact:true}).setInputFiles({name:"OMR_0000001.png",mimeType:"image/png",buffer:Buffer.from(standardPng,"base64")});
+ page.once("dialog",dialog=>dialog.accept());
+ await check.click();
+ await page.getByText("1 / 1 records saved",{exact:true}).waitFor({timeout:90000});
+ await page.getByRole("cell",{name:"77 / 80",exact:true}).waitFor();
+ await page.getByRole("button",{name:"View results",exact:true}).click();
+ await page.getByRole("button",{name:"Student results",exact:true}).click();
+ await page.getByRole("cell",{name:"77 / 80",exact:true}).waitFor();
+ await page.getByRole("button",{name:"Analytics",exact:true}).click();
+ await page.getByRole("heading",{name:"Question-wise performance",exact:true}).waitFor();
+ await page.getByRole("cell",{name:"Q15",exact:true}).waitFor();
+ assert.equal(await page.getByRole("cell",{name:"Q16",exact:true}).count(),0);
+ await page.getByRole("button",{name:"Next",exact:true}).click();
+ await page.getByRole("cell",{name:"Q16",exact:true}).waitFor();
+ await page.getByLabel("Question filter").selectOption("invalid");
+ assert.equal(await page.locator(".ord-table tbody tr").count(),3);
+ await page.getByRole("button",{name:"Reports & downloads",exact:true}).click();
+ const pdfPromise=page.waitForEvent("download");
+ await page.getByRole("button",{name:"Question-wise performance PDF",exact:true}).click();
+ assert.ok((await pdfPromise).suggestedFilename().endsWith(".pdf"));
+ await page.screenshot({path:path.join(out,"omr-reports-desktop.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole("button",{name:"Overview",exact:true}).click();
+ await page.getByRole("heading",{name:"Answer distribution",exact:true}).waitFor();
+ assert.equal(await page.locator(".ord-metrics").evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+ await page.screenshot({path:path.join(out,"omr-results-mobile.png"),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
+ page.on("dialog",dialog=>{errors.push("Unexpected blocking dialog: "+dialog.message());return dialog.dismiss();});
  await page.goto(base+"/subjects");
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Science",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
  await page.getByRole("row").filter({has:page.getByRole("cell",{name:"CI Elective",exact:true})}).getByRole("cell",{name:"CI Computing",exact:true}).waitFor();
@@ -123,6 +346,10 @@ async function main(){
  for(const route of routes){
    await page.goto(base+route);await page.locator(".main-content h1").waitFor();await page.waitForLoadState("networkidle");
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
+   if(overflow){
+     const details=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("body *")].map(el=>({tag:el.tagName,className:typeof el.className==="string"?el.className:"",rect:el.getBoundingClientRect()})).filter(x=>x.rect.width>0&&x.rect.right>innerWidth+2).sort((a,b)=>b.rect.right-a.rect.right).slice(0,12).map(x=>({tag:x.tag,className:x.className,right:Math.round(x.rect.right),width:Math.round(x.rect.width)}))})); 
+     console.error("Mobile overflow diagnostics",JSON.stringify(details));
+   }
    assert.equal(overflow,false,"Mobile viewport overflow at "+route);
    assert.equal(await page.locator("#workspace-nav").isVisible(),false,"Mobile sidebar should be closed by default.");
  }

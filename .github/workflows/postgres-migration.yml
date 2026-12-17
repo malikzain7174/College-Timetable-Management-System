@@ -8,6 +8,8 @@ on:
       - 'database/postgres/**'
       - 'backend/postgres/**'
       - 'backend/test/**'
+      - 'backend/omr/**'
+      - 'backend/routes/omrExamRoutes.js'
       - 'backend/package*.json'
       - '.github/workflows/postgres-migration.yml'
   workflow_dispatch:
@@ -67,6 +69,11 @@ jobs:
           psql -Atqc "SELECT count(*) FROM pg_constraint WHERE conname='FK_TimetableEntries_Teachers'" | grep -qx '1'
       - name: Run backend unit tests
         run: npm test
+        working-directory: backend
+      - name: Run OMR HTTP lifecycle acceptance
+        env:
+          OMR_HTTP_ACCEPTANCE: 'YES'
+        run: node --test omr/httpAcceptance.test.js
         working-directory: backend
       - name: Build frontend for authenticated browser QA
         run: |

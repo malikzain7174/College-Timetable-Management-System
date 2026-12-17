@@ -17,7 +17,13 @@ const migrations = [
   "008_academic_workspace",
   "009_slot_types",
   "010_master_weekly_periods",
-  "011_parallel_electives"
+  "011_parallel_electives",
+  "012_omr_examinations",
+  "013_omr_sheets",
+  "014_omr_review",
+  "015_omr_evidence",
+  "016_omr_publication",
+  "017_omr_standalone"
 ];
 const baseTables = [
   "AcademicSessions", "Campuses", "ClassYears", "Departments", "PasswordResetTokens",
