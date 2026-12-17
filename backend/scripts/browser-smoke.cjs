@@ -55,6 +55,51 @@ async function main(){
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    assert.equal(overflow,false,"Desktop viewport overflow at "+route);
  }
+ // Teacher account administration: use fixture accounts in the disposable database.
+ await page.goto(base+"/teacher-accounts");
+ await page.getByRole("heading",{name:"Teacher directory",exact:true}).waitFor();
+ const teacherSearch=page.getByLabel("Search teachers",{exact:true});
+ await teacherSearch.fill("ci-teacher");
+ const accountRow=page.getByRole("row").filter({has:page.getByText("ci-teacher",{exact:true})});
+ await accountRow.getByRole("button",{name:"Reset password",exact:true}).click();
+ const accountDialog=page.getByRole("dialog");
+ await accountDialog.getByRole("button",{name:"Generate password",exact:true}).click();
+ const resetPassword=accountDialog.getByLabel("New password",{exact:true});
+ assert.equal((await resetPassword.inputValue()).length,20);
+ assert.equal(await resetPassword.getAttribute("type"),"text");
+ await accountDialog.getByRole("button",{name:"Hide password",exact:true}).click();
+ assert.equal(await resetPassword.getAttribute("type"),"password");
+ await resetPassword.fill(password);
+ await accountDialog.getByRole("button",{name:"Reset password",exact:true}).click();
+ await page.getByText("Password changed. Existing sessions revoked.",{exact:true}).waitFor();
+ await accountRow.getByRole("button",{name:"Disable",exact:true}).click();
+ await accountDialog.getByRole("button",{name:"Disable login",exact:true}).click();
+ await accountRow.getByRole("button",{name:"Enable",exact:true}).waitFor();
+ await accountRow.getByRole("button",{name:"Enable",exact:true}).click();
+ await accountDialog.getByRole("button",{name:"Enable login",exact:true}).click();
+ await accountRow.getByRole("button",{name:"Disable",exact:true}).waitFor();
+ await page.getByLabel("Login status",{exact:true}).selectOption("missing");
+ await page.getByText("No teachers match your filters.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+ const {rows:[available]}=await getPgPool().query('SELECT t."TeacherId", t."EmployeeCode" FROM "Teachers" t LEFT JOIN "Users" u ON u."TeacherId"=t."TeacherId" AND u."Role"=\'Teacher\' WHERE t."IsActive"=1 AND u."UserId" IS NULL LIMIT 1');
+ if(available){
+  await page.getByRole("button",{name:"＋ Create teacher account",exact:true}).click();
+  await accountDialog.getByLabel("Teacher",{exact:true}).selectOption(String(available.TeacherId));
+  const testUsername="qa-account-"+Date.now();
+  await accountDialog.getByLabel("Username",{exact:true}).fill(testUsername);
+  await accountDialog.getByLabel("Password",{exact:true}).fill(password);
+  await accountDialog.getByRole("button",{name:"Create account",exact:true}).click();
+  await page.getByText("Teacher account created. Share the password securely.",{exact:true}).waitFor();
+  await teacherSearch.fill(testUsername);
+  await page.getByText(testUsername,{exact:true}).waitFor();
+ }
+ await page.getByRole("button",{name:"Clear filters",exact:true}).click();
+ await page.screenshot({path:path.join(out,"teacher-accounts-desktop.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole("heading",{name:"Teacher directory",exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2),false,"Teacher directory mobile overflow");
+ await page.screenshot({path:path.join(out,"teacher-accounts-mobile.png"),fullPage:true});
+ await page.setViewportSize({width:1440,height:900});
  await page.goto(base+"/omr-exams");
  await page.getByRole("heading",{name:"Examination & OMR",exact:true}).waitFor();
  const assignment=page.getByLabel("Class and subject");
