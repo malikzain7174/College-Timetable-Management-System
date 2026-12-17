@@ -1,0 +1,64 @@
+/* Scoped results dashboard: no changes to other OMR workflows. */
+.omr-dashboard{--ord-ink:#15263f;--ord-muted:#63748a;--ord-line:#dfe7f0;--ord-blue:#225bc9;--ord-bg:#f5f8fc;color:var(--ord-ink);min-width:0}
+.omr-dashboard .ord-header,.omr-dashboard .ord-box-title,.omr-dashboard .ord-overview-action{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.omr-dashboard h2,.omr-dashboard h3{color:var(--ord-ink);margin:0;font-weight:750;line-height:1.3}
+.omr-dashboard h2{font-size:1.4rem}.omr-dashboard h3{font-size:1.05rem}
+.omr-dashboard p{margin:6px 0;color:var(--ord-muted);line-height:1.55;font-size:.89rem}
+.omr-dashboard .ord-header-actions,.omr-dashboard .ord-download-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.omr-dashboard .ord-status{border-radius:999px;font-weight:700;font-size:.78rem;padding:7px 12px;text-transform:capitalize;background:#e7edf6;color:#53647b}
+.omr-dashboard .ord-published{background:#dcf5e8;color:#146742}.omr-dashboard .ord-approved{background:#e3edff;color:#1f4a9d}.omr-dashboard .ord-draft{background:#fff1d2;color:#875a0e}
+.omr-dashboard .ord-button,.omr-dashboard .ord-link,.omr-dashboard .ord-tabs button{font:inherit;font-size:.86rem;font-weight:650;cursor:pointer;border-radius:9px;transition:background .15s,border-color .15s,color .15s;line-height:1.25}
+.omr-dashboard .ord-button{background:white;border:1px solid #cdd9e8;color:#234467;padding:10px 14px;min-height:42px;white-space:normal}
+.omr-dashboard .ord-button:hover:not(:disabled){background:#edf4ff;border-color:#8baee5}
+.omr-dashboard .ord-primary{background:var(--ord-blue);border-color:var(--ord-blue);color:white}
+.omr-dashboard .ord-primary:hover:not(:disabled){background:#1748a9;color:white}
+.omr-dashboard button:disabled{opacity:.48;cursor:not-allowed}
+.omr-dashboard button:focus-visible,.omr-dashboard input:focus-visible,.omr-dashboard select:focus-visible{outline:3px solid #80acf8;outline-offset:2px}
+.omr-dashboard .ord-link{background:transparent;border:0;color:#1f58be;padding:8px 6px;white-space:nowrap}
+.omr-dashboard .ord-link:hover{text-decoration:underline}
+.omr-dashboard .ord-notice{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#f2f7fd;border:1px solid #dce8f7;border-radius:12px;padding:14px 16px;margin:17px 0;color:#365475;font-size:.88rem}
+.omr-dashboard .ord-notice p{margin:4px 0 0}.omr-dashboard .ord-error{background:#fff0f0;border-color:#f2b5b5;color:#a22432}
+.omr-dashboard .ord-approval{display:flex;flex-direction:column;align-items:flex-start;gap:8px;max-width:100%}
+.omr-dashboard .ord-approval label{display:flex;align-items:flex-start;gap:8px;font-weight:600}.omr-dashboard .ord-approval input{width:18px;height:18px;flex:none;accent-color:var(--ord-blue)}.omr-dashboard .ord-approval small{color:var(--ord-muted)}
+.omr-dashboard .ord-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;background:#edf2f8;border:1px solid var(--ord-line);padding:5px;border-radius:12px;margin:20px 0}
+.omr-dashboard .ord-tabs button{border:1px solid transparent;color:#526780;background:transparent;padding:12px 8px;min-height:44px}
+.omr-dashboard .ord-tabs button[aria-pressed=true]{color:#2058bd;background:white;border-color:#dbe5f3;box-shadow:0 2px 6px #1b37640c}
+.omr-dashboard .ord-panel{display:flex;flex-direction:column;gap:16px;animation:ord-appear .2s ease}
+@keyframes ord-appear{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:none}}
+.omr-dashboard .ord-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.omr-dashboard .ord-metric{min-width:0;display:flex;flex-direction:column;gap:6px;padding:17px;background:linear-gradient(145deg,#fff,#f3f7ff);border:1px solid var(--ord-line);border-radius:13px}
+.omr-dashboard .ord-metric>span,.omr-dashboard .ord-metric small{color:var(--ord-muted);font-size:.8rem}
+.omr-dashboard .ord-metric>strong{font-size:clamp(1.25rem,2.45vw,1.9rem);font-weight:790;color:#193c78;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.omr-dashboard .ord-box{min-width:0;border-radius:14px;border:1px solid var(--ord-line);padding:18px;background:white;box-shadow:0 3px 12px #142e5010}
+.omr-dashboard .ord-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.omr-dashboard .ord-distribution{display:flex;height:18px;width:100%;border-radius:999px;background:#eaf0f6;overflow:hidden;margin:20px 0;gap:0}
+.omr-dashboard .ord-fill-correct{background:#169b65}.omr-dashboard .ord-fill-wrong{background:#dc5260}.omr-dashboard .ord-fill-invalid{background:#e0a02b}.omr-dashboard .ord-fill-blank{background:#9daabd}.omr-dashboard .ord-fill-review{background:#6b7bc6}
+.omr-dashboard .ord-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.omr-dashboard .ord-legend>div{display:flex;gap:7px;align-items:center;font-size:.85rem;color:var(--ord-muted)}.omr-dashboard .ord-legend strong{margin-left:auto;color:var(--ord-ink)}
+.omr-dashboard .ord-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.omr-dashboard .ord-bars{display:grid;gap:14px;margin:18px 0}
+.omr-dashboard .ord-bars>div{display:grid;grid-template-columns:74px minmax(0,1fr) 32px;align-items:center;gap:12px;font-size:.82rem}
+.omr-dashboard .ord-violation-bars>div{grid-template-columns:112px minmax(0,1fr) 32px}
+.omr-dashboard .ord-track{height:8px;border-radius:999px;background:#eaf0f7;overflow:hidden;min-width:42px}.omr-dashboard .ord-track>span{display:block;height:100%;background:#467bdf;border-radius:999px}
+.omr-dashboard .ord-violation-bars .ord-track>span{background:#dfa033}.omr-dashboard .ord-bars strong{text-align:right}
+.omr-dashboard .ord-difficulty{display:grid;gap:12px;margin-top:16px}.omr-dashboard .ord-difficulty>div{display:grid;gap:6px;border-radius:10px;padding:14px;background:var(--ord-bg)}.omr-dashboard .ord-difficulty span{color:var(--ord-muted);font-size:.84rem}.omr-dashboard .ord-difficulty strong{font-size:1.2rem}
+.omr-dashboard .ord-filters{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.omr-dashboard .ord-filters label,.omr-dashboard .ord-report-card label{display:flex;flex-direction:column;gap:6px;font-size:.82rem;font-weight:650;color:#42556f;min-width:0;flex:1 1 170px}
+.omr-dashboard .ord-filters input,.omr-dashboard .ord-filters select,.omr-dashboard .ord-report-card select{width:100%;box-sizing:border-box;border:1px solid #ccd9e7;border-radius:9px;padding:10px 12px;min-height:42px;font:inherit;font-weight:400;background:white;color:var(--ord-ink)}
+.omr-dashboard .ord-table-wrap{overflow:auto;width:100%;border:1px solid var(--ord-line);border-radius:10px}
+.omr-dashboard .ord-table{border-collapse:collapse;width:100%;font-size:.84rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.omr-dashboard .ord-table th{background:#f0f4fa;text-align:left;color:#4d6079;font-weight:700;padding:12px 10px}
+.omr-dashboard .ord-table td{border-top:1px solid #e7edf5;padding:11px 10px;color:var(--ord-ink)}
+.omr-dashboard .ord-table tbody tr:hover{background:#f7faff}
+.omr-dashboard .ord-count{display:inline-block;min-width:22px;text-align:center;border-radius:6px;padding:4px 6px;font-weight:700}
+.omr-dashboard .ord-text-correct{color:#10764a;background:#e5f6ec}.omr-dashboard .ord-text-wrong{color:#aa3141;background:#ffebee}.omr-dashboard .ord-text-invalid{color:#87570d;background:#fff2d6}.omr-dashboard .ord-text-blank{color:#56667b;background:#edf1f7}.omr-dashboard .ord-text-review{color:#4e55a1;background:#edf0ff}
+.omr-dashboard .ord-percent{display:flex;align-items:center;gap:9px}.omr-dashboard .ord-percent .ord-track{width:64px}
+.omr-dashboard .ord-pagination{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;color:var(--ord-muted);font-size:.8rem}.omr-dashboard .ord-pagination>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.omr-dashboard .ord-detail{background:var(--ord-bg);border:1px solid var(--ord-line);border-radius:12px;padding:16px;margin-top:16px}.omr-dashboard .ord-detail>.ord-button{margin-top:16px}
+.omr-dashboard .ord-empty{text-align:center;padding:32px 16px;color:var(--ord-muted);background:var(--ord-bg);border-radius:10px}
+.omr-dashboard .ord-reports .ord-notice{margin:14px 0}.omr-dashboard .ord-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:14px}
+.omr-dashboard .ord-report-card{display:flex;flex-direction:column;gap:9px}.omr-dashboard .ord-report-card p{margin:0;flex:1}.omr-dashboard .ord-report-card label{flex:none}
+.omr-dashboard .ord-file-icon{display:grid;place-items:center;width:38px;height:38px;background:#e8f0ff;border-radius:10px;color:#285dc0;font-size:24px}.omr-dashboard .ord-download-actions{margin-top:7px}.omr-dashboard .ord-download-actions button{flex:1}.omr-dashboard .ord-excel{color:#126c47;background:#edf9f1;border-color:#cce8d7}.omr-dashboard .ord-pdf{color:#a23240;background:#fff2f3;border-color:#f5d6da}
+@media(max-width:850px){.omr-dashboard .ord-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.omr-dashboard .ord-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.omr-dashboard .ord-box,.omr-dashboard .ord-metric{padding:12px}.omr-dashboard .ord-legend{grid-template-columns:1fr}.omr-dashboard .ord-header-actions{width:100%}.omr-dashboard .ord-header-actions .ord-button{flex:1}.omr-dashboard .ord-filters label{flex-basis:100%}.omr-dashboard .ord-overview-action>.ord-button{width:100%}}
+@media(prefers-reduced-motion:reduce){.omr-dashboard .ord-panel{animation:none}.omr-dashboard button{transition:none}}
